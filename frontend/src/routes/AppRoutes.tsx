@@ -47,6 +47,9 @@ export default function AppRoutes() {
   return (
     <Suspense fallback={<PageLoader />}>
       <Routes>
+        {/* APP ENTRY: the login page is the first page users see */}
+        <Route index element={<Navigate to="/login" replace />} />
+
         {/* PUBLIC AUTHENTICATION PAGES */}
         <Route path="login" element={<AdminLoginPage />} />
         <Route path="admin" element={<Navigate to="/login" replace />} />
@@ -55,8 +58,6 @@ export default function AppRoutes() {
 
         {/* ADMIN / STAFF LAYOUT */}
         <Route element={<MainLayout />}>
-          <Route index element={<Navigate to="/dashboard" replace />} />
-
           {/* DOMAIN 1 - PROFILE & VIDEO ASSIST */}
           <Route path="profile" element={<ProfilePage />} />
           <Route path="video-assistance" element={<VideoAssistancePage />} />
