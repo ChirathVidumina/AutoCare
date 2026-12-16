@@ -1,151 +1,99 @@
+import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 
 import MainLayout from "../components/layout/MainLayout";
+import PageLoader from "../components/ui/PageLoader";
+import ComingSoonPage from "../pages/coming-soon/ComingSoonPage";
+import NotFoundPage from "../pages/not-found/NotFoundPage";
+
+// Pages are loaded on demand so the first download stays small.
 
 // Domain 1: Authentication & Live Assistance
-import AdminLoginPage from "../pages/login/AdminLoginPage";
-import RegisterPage from "../pages/register/RegisterPage";
-import ForgotPasswordPage from "../pages/forgot-password/ForgotPasswordPage";
-import ProfilePage from "../pages/profile/ProfilePage";
-import VideoAssistancePage from "../pages/video-assistance/VideoAssistancePage";
+const AdminLoginPage = lazy(() => import("../pages/login/AdminLoginPage"));
+const RegisterPage = lazy(() => import("../pages/register/RegisterPage"));
+const ForgotPasswordPage = lazy(() => import("../pages/forgot-password/ForgotPasswordPage"));
+const ProfilePage = lazy(() => import("../pages/profile/ProfilePage"));
+const VideoAssistancePage = lazy(() => import("../pages/video-assistance/VideoAssistancePage"));
 
 // Domain 2: Operations, Dashboard, Job Cards and Customers
-import DashboardPage from "../pages/dashboard/DashboardPage";
-import JobCardsPage from "../pages/job-cards/JobCardsPage";
-import JobCardDetailsPage from "../pages/job-cards/JobCardDetailsPage";
-import CustomersPage from "../pages/customers/CustomersPage";
-import CustomerProfilePage from "../pages/customers/CustomerProfilePage";
+const DashboardPage = lazy(() => import("../pages/dashboard/DashboardPage"));
+const JobCardsPage = lazy(() => import("../pages/job-cards/JobCardsPage"));
+const JobCardDetailsPage = lazy(() => import("../pages/job-cards/JobCardDetailsPage"));
+const CustomersPage = lazy(() => import("../pages/customers/CustomersPage"));
+const CustomerProfilePage = lazy(() => import("../pages/customers/CustomerProfilePage"));
 
 // Domain 3: Service Catalogue
-import CategoryList from "../pages/categories/CategoryList";
-import ServicesPackages from "../pages/services/ServicesPackages";
+const CategoryList = lazy(() => import("../pages/categories/CategoryList"));
+const ServicesPackages = lazy(() => import("../pages/services/ServicesPackages"));
 
 // Domain 4: Booking and Billing
-import InvoiceListPage from "../pages/billing/InvoiceListPage";
-import CreateInvoicePage from "../pages/billing/CreateInvoicePage";
-import InvoiceViewPage from "../pages/billing/InvoiceViewPage";
+const InvoiceListPage = lazy(() => import("../pages/billing/InvoiceListPage"));
+const CreateInvoicePage = lazy(() => import("../pages/billing/CreateInvoicePage"));
+const InvoiceViewPage = lazy(() => import("../pages/billing/InvoiceViewPage"));
 
 // Domain 5: Inventory and Staff
-import InventoryPage from "../pages/inventory/InventoryPage";
-import StaffPage from "../pages/staff/StaffPage";
+const InventoryPage = lazy(() => import("../pages/inventory/InventoryPage"));
+const StaffPage = lazy(() => import("../pages/staff/StaffPage"));
 
-// Placeholder for unfinished pages
-function PlaceholderPage({ title }: { title: string }) {
-  return (
-    <div className="p-8">
-      <h1 className="text-2xl font-semibold text-slate-900">
-        {title}
-      </h1>
-    </div>
-  );
-}
-
-const pages = [
-  { path: "mechanics", title: "Mechanic Management" },
-  { path: "reports", title: "Reports" },
-  { path: "notifications", title: "Notifications" },
-  { path: "settings", title: "Settings" },
+// Modules that are planned but not built yet
+const upcomingPages = [
+  { path: "mechanics", title: "Mechanic Management", description: "Manage mechanic details, specialisations and job assignments." },
+  { path: "reports", title: "Reports", description: "Revenue, service and mechanic performance reports for administrators." },
+  { path: "notifications", title: "Notifications", description: "Booking, job card and payment notifications in one place." },
+  { path: "settings", title: "Settings", description: "Configure service centre details, working hours and tax settings." },
 ];
 
 export default function AppRoutes() {
   return (
-    <Routes>
-      {/* PUBLIC AUTHENTICATION PAGES */}
-      <Route path="login" element={<AdminLoginPage />} />
-      <Route path="register" element={<RegisterPage />} />
-      <Route
-        path="forgot-password"
-        element={<ForgotPasswordPage />}
-      />
+    <Suspense fallback={<PageLoader />}>
+      <Routes>
+        {/* PUBLIC AUTHENTICATION PAGES */}
+        <Route path="login" element={<AdminLoginPage />} />
+        <Route path="admin" element={<Navigate to="/login" replace />} />
+        <Route path="register" element={<RegisterPage />} />
+        <Route path="forgot-password" element={<ForgotPasswordPage />} />
 
-      {/* ADMIN / STAFF LAYOUT */}
-      <Route element={<MainLayout />}>
-        {/* DEFAULT REDIRECT */}
-        <Route
-          index
-          element={<Navigate to="/dashboard" replace />}
-        />
-        {/* ADMIN LOGIN ALIAS */}
-        <Route
-          path="/admin"
-          element={<AdminLoginPage />}
-        />
+        {/* ADMIN / STAFF LAYOUT */}
+        <Route element={<MainLayout />}>
+          <Route index element={<Navigate to="/dashboard" replace />} />
 
-        {/* DOMAIN 1 - PROFILE & VIDEO ASSIST */}
-        <Route
-          path="profile"
-          element={<ProfilePage />}
-        />
-        <Route
-          path="video-assistance"
-          element={<VideoAssistancePage />}
-        />
+          {/* DOMAIN 1 - PROFILE & VIDEO ASSIST */}
+          <Route path="profile" element={<ProfilePage />} />
+          <Route path="video-assistance" element={<VideoAssistancePage />} />
 
-        {/* DOMAIN 2 - OPERATIONS */}
-        <Route
-          path="dashboard"
-          element={<DashboardPage />}
-        />
-        <Route
-          path="job-cards"
-          element={<JobCardsPage />}
-        />
-        <Route
-          path="job-cards/:id"
-          element={<JobCardDetailsPage />}
-        />
-        <Route
-          path="customers"
-          element={<CustomersPage />}
-        />
-        <Route
-          path="customers/:id"
-          element={<CustomerProfilePage />}
-        />
+          {/* DOMAIN 2 - OPERATIONS */}
+          <Route path="dashboard" element={<DashboardPage />} />
+          <Route path="job-cards" element={<JobCardsPage />} />
+          <Route path="job-cards/:id" element={<JobCardDetailsPage />} />
+          <Route path="customers" element={<CustomersPage />} />
+          <Route path="customers/:id" element={<CustomerProfilePage />} />
 
-        {/* DOMAIN 3 - SERVICE CATALOGUE */}
-        <Route
-          path="categories"
-          element={<CategoryList />}
-        />
-        <Route
-          path="services-packages"
-          element={<ServicesPackages />}
-        />
+          {/* DOMAIN 3 - SERVICE CATALOGUE */}
+          <Route path="categories" element={<CategoryList />} />
+          <Route path="services-packages" element={<ServicesPackages />} />
 
-        {/* DOMAIN 4 - BILLING */}
-        <Route
-          path="billing"
-          element={<InvoiceListPage />}
-        />
-        <Route path="billing/new" element={<CreateInvoicePage />} />
-        <Route path="billing/:invoiceId" element={<InvoiceViewPage />} />
+          {/* DOMAIN 4 - BILLING */}
+          <Route path="billing" element={<InvoiceListPage />} />
+          <Route path="billing/new" element={<CreateInvoicePage />} />
+          <Route path="billing/:invoiceId" element={<InvoiceViewPage />} />
 
-        {/* DOMAIN 5 - INVENTORY & STAFF */}
-        <Route
-          path="inventory"
-          element={<InventoryPage />}
-        />
-        <Route
-          path="staff"
-          element={<StaffPage />}
-        />
+          {/* DOMAIN 5 - INVENTORY & STAFF */}
+          <Route path="inventory" element={<InventoryPage />} />
+          <Route path="staff" element={<StaffPage />} />
 
-        {/* OTHER ADMIN PAGES */}
-        {pages.map((page) => (
-          <Route
-            key={page.path}
-            path={page.path}
-            element={<PlaceholderPage title={page.title} />}
-          />
-        ))}
+          {/* UPCOMING MODULES */}
+          {upcomingPages.map((page) => (
+            <Route
+              key={page.path}
+              path={page.path}
+              element={<ComingSoonPage title={page.title} description={page.description} />}
+            />
+          ))}
 
-        {/* UNKNOWN ROUTES FALLBACK */}
-        <Route
-          path="*"
-          element={<Navigate to="/dashboard" replace />}
-        />
-      </Route>
-    </Routes>
+          {/* UNKNOWN ROUTES */}
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Routes>
+    </Suspense>
   );
 }

@@ -1,7 +1,10 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import registerMechanicImage from "../../assets/images/register-mechanic.jpg";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 export default function RegisterPage() {
+  useDocumentTitle("Create account");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -192,7 +195,7 @@ export default function RegisterPage() {
         {/* Curved Image Frame matching Figma */}
         <div className="relative w-full max-w-xl aspect-[4/3] rounded-tl-[160px] rounded-tr-[60px] rounded-br-[160px] rounded-bl-[140px] border-[6px] border-white overflow-hidden shadow-2xl bg-slate-800">
           <img
-            src="https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=1200&q=80"
+            src={registerMechanicImage}
             alt="Mechanic working on car"
             className="w-full h-full object-cover"
           />

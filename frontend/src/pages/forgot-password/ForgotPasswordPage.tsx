@@ -1,8 +1,11 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { hasMinLength, hasSymbolOrNumber, noEmailMatch } from "../../utils/validation";
+import forgotPasswordImage from "../../assets/images/forgot-password.png";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 export default function ForgotPasswordPage() {
+  useDocumentTitle("Reset password");
   const [step, setStep] = useState(1);
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState(["", "", "", ""]);
@@ -77,7 +80,7 @@ export default function ForgotPasswordPage() {
                 {/* Forgot password hero illustration */}
                 <div className="w-64 h-64 flex items-center justify-center mb-4">
                   <img
-                    src="/forgot password.png"
+                    src={forgotPasswordImage}
                     alt="Forgot Password"
                     className="w-full h-full object-contain"
                   />

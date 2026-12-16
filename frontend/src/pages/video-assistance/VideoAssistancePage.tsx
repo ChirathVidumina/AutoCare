@@ -1,4 +1,5 @@
 import { useState } from "react";
+import customerCameraImage from "../../assets/images/video-assist-placeholder.jpg";
 
 export default function VideoAssistancePage() {
   const [isCallActive, setIsCallActive] = useState(false);
@@ -76,7 +77,7 @@ export default function VideoAssistancePage() {
               {/* Remote Video (Customer View - Placeholder Image) */}
               <div className="absolute inset-0 bg-slate-800">
                 <img
-                  src="https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?auto=format&fit=crop&w=1000&q=80"
+                  src={customerCameraImage}
                   alt="Customer Camera"
                   className="w-full h-full object-cover opacity-80"
                 />
