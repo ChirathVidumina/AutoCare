@@ -1,7 +1,10 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import loginCarImage from "../../assets/images/login-car.jpg";
+import useDocumentTitle from "../../hooks/useDocumentTitle";
 
 export default function AdminLoginPage() {
+  useDocumentTitle("Sign in");
   const [formState, setFormState] = useState({
     email: "",
     password: "",
@@ -47,7 +50,7 @@ export default function AdminLoginPage() {
         </div>
         <div className="relative w-full max-w-xl aspect-[4/3] rounded-tl-[160px] rounded-tr-[140px] rounded-br-[160px] rounded-bl-[60px] border-[6px] border-white overflow-hidden shadow-2xl bg-slate-800">
           <img
-            src="https://images.unsplash.com/photo-1544829099-b9a0c07fad1a?auto=format&fit=crop&w=1200&q=80"
+            src={loginCarImage}
             alt="Sports Car Showcase"
             className="w-full h-full object-cover"
           />
