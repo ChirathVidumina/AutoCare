@@ -1,265 +1,292 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Save, X } from "lucide-react";
+import { useReducer, type FormEvent } from "react";
+import { Plus } from "lucide-react";
 import {
   addCustomer,
-  addVehicle,
-  findVehicleByPlate,
-  getCustomerVehicles,
   nextCustomerId,
-  updateCustomer,
-  updateVehicle,
-  vehicleMakes,
-  type Customer,
-  type Vehicle,
+  nextVehicleId,
 } from "../../mocks/customersData";
+import type { Customer, Vehicle } from "../../types/operations";
+import {
+  hasWalkInFormErrors,
+  toStoredPhone,
+  validateWalkInForm,
+  type PersonalFormValues,
+  type VehicleFormValues,
+  type WalkInFormErrors,
+  type WalkInFormValues,
+} from "../../utils/customerValidation";
+import Badge from "../ui/Badge";
+import Modal from "../ui/Modal";
+import PersonalFields from "./PersonalFields";
+import VehicleFields from "./VehicleFields";
 
-type Props = {
-  customer?: Customer; // when given, the pop-up edits this customer
+export interface CustomerFormModalProps {
   onClose: () => void;
-  onSaved: (customer: Customer) => void;
-};
-
-const inputClass =
-  "mt-2 w-full rounded-lg border border-slate-300 bg-slate-100 px-4 py-2.5 text-sm outline-none placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-100";
-
-function Field({ label, htmlFor, children }: { label: string; htmlFor: string; children: ReactNode }) {
-  return (
-    <div>
-      <label htmlFor={htmlFor} className="text-sm font-semibold text-slate-800">
-        {label}
-      </label>
-      {children}
-    </div>
-  );
+  onSaved: (customer: Customer, vehicles: Vehicle[]) => void;
+  onSavedCreateJob?: (customer: Customer, vehicle: Vehicle) => void;
 }
 
-export default function CustomerFormModal({ customer, onClose, onSaved }: Props) {
-  const isEditing = customer !== undefined;
-  const ownedVehicles = customer ? getCustomerVehicles(customer.id) : [];
+const MOCK_LOGGED_IN_STAFF = "Kasun Perera";
 
-  // customer fields
-  const [firstName, setFirstName] = useState(customer?.firstName ?? "");
-  const [lastName, setLastName] = useState(customer?.lastName ?? "");
-  const [address, setAddress] = useState(customer?.address ?? "");
-  const [phone, setPhone] = useState(customer?.phone ?? "");
-  const [email, setEmail] = useState(customer?.email ?? "");
+function createEmptyVehicle(): VehicleFormValues {
+  return {
+    plateNo: "",
+    make: "",
+    model: "",
+    year: "",
+    engineType: "",
+    vin: "",
+    fuelType: "Petrol",
+    transmission: "Auto",
+  };
+}
 
-  // vehicle fields (when editing, start with the customer's first vehicle)
-  const [editingPlate, setEditingPlate] = useState(ownedVehicles[0]?.plateNo ?? "");
-  const firstVehicle = ownedVehicles[0];
-  const [vin, setVin] = useState(firstVehicle?.vin ?? "");
-  const [plateNo, setPlateNo] = useState(firstVehicle?.plateNo ?? "");
-  const [year, setYear] = useState(firstVehicle ? String(firstVehicle.year) : "");
-  const [make, setMake] = useState(firstVehicle?.make ?? "");
-  const [model, setModel] = useState(firstVehicle?.model ?? "");
+interface FormState {
+  values: WalkInFormValues;
+  errors: WalkInFormErrors;
+  submitted: boolean;
+}
 
-  const [errors, setErrors] = useState<string[]>([]);
+type FormAction =
+  | {
+      type: "SET_FIELD";
+      field: keyof PersonalFormValues;
+      value: PersonalFormValues[keyof PersonalFormValues];
+    }
+  | {
+      type: "SET_VEHICLE_FIELD";
+      index: number;
+      field: keyof VehicleFormValues;
+      value: VehicleFormValues[keyof VehicleFormValues];
+    }
+  | { type: "ADD_VEHICLE" }
+  | { type: "REMOVE_VEHICLE"; index: number }
+  | { type: "SET_ERRORS"; errors: WalkInFormErrors }
+  | { type: "RESET" };
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+function createInitialState(): FormState {
+  return {
+    values: {
+      firstName: "",
+      lastName: "",
+      phoneLocal: "",
+      email: "",
+      street: "",
+      city: "",
+      vehicles: [createEmptyVehicle()],
+    },
+    errors: { personal: {}, vehicles: [{}] },
+    submitted: false,
+  };
+}
+
+function formReducer(state: FormState, action: FormAction): FormState {
+  switch (action.type) {
+    case "SET_FIELD": {
+      const nextValues: WalkInFormValues = {
+        ...state.values,
+        [action.field]: action.value,
+      };
+      return {
+        ...state,
+        values: nextValues,
+        errors: state.submitted ? validateWalkInForm(nextValues) : state.errors,
+      };
+    }
+    case "SET_VEHICLE_FIELD": {
+      const nextVehicles = state.values.vehicles.map((v, i) =>
+        i === action.index ? { ...v, [action.field]: action.value } : v
+      );
+      const nextValues: WalkInFormValues = {
+        ...state.values,
+        vehicles: nextVehicles,
+      };
+      return {
+        ...state,
+        values: nextValues,
+        errors: state.submitted ? validateWalkInForm(nextValues) : state.errors,
+      };
+    }
+    case "ADD_VEHICLE": {
+      const nextVehicles = [...state.values.vehicles, createEmptyVehicle()];
+      const nextValues: WalkInFormValues = {
+        ...state.values,
+        vehicles: nextVehicles,
+      };
+      return {
+        ...state,
+        values: nextValues,
+        errors: state.submitted
+          ? validateWalkInForm(nextValues)
+          : { ...state.errors, vehicles: [...state.errors.vehicles, {}] },
+      };
+    }
+    case "REMOVE_VEHICLE": {
+      const nextVehicles = state.values.vehicles.filter((_, i) => i !== action.index);
+      const nextValues: WalkInFormValues = {
+        ...state.values,
+        vehicles: nextVehicles,
+      };
+      return {
+        ...state,
+        values: nextValues,
+        errors: state.submitted
+          ? validateWalkInForm(nextValues)
+          : {
+              ...state.errors,
+              vehicles: state.errors.vehicles.filter((_, i) => i !== action.index),
+            },
+      };
+    }
+    case "SET_ERRORS":
+      return { ...state, errors: action.errors, submitted: true };
+    case "RESET":
+      return createInitialState();
+  }
+}
+
+export default function CustomerFormModal({
+  onClose,
+  onSaved,
+  onSavedCreateJob,
+}: CustomerFormModalProps) {
+  const [state, dispatch] = useReducer(formReducer, undefined, createInitialState);
+
+  const commitSave = (openJobAfter: boolean) => {
+    const errors = validateWalkInForm(state.values);
+    if (hasWalkInFormErrors(errors)) {
+      dispatch({ type: "SET_ERRORS", errors });
+      return;
+    }
+
+    const nowIso = new Date().toISOString().slice(0, 19);
+    const audit = { createdBy: MOCK_LOGGED_IN_STAFF, createdAt: nowIso };
+    const customerId = nextCustomerId();
+    const baseVehNum = Number(nextVehicleId().replace("VEH-", "")) || 1;
+
+    const newCustomer: Customer = {
+      id: customerId,
+      type: "Walk-in",
+      firstName: state.values.firstName.trim(),
+      lastName: state.values.lastName.trim(),
+      phone: toStoredPhone(state.values.phoneLocal),
+      email: state.values.email.trim() || undefined,
+      street: state.values.street.trim() || undefined,
+      city: state.values.city.trim() || undefined,
+      archived: false,
+      audit,
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
 
-  // a customer with several vehicles chooses which one to edit
-  const chooseVehicle = (plate: string) => {
-    const v = ownedVehicles.find((x) => x.plateNo === plate);
-    if (!v) return;
-    setEditingPlate(plate);
-    setVin(v.vin);
-    setPlateNo(v.plateNo);
-    setYear(String(v.year));
-    setMake(v.make);
-    setModel(v.model);
+    const newVehicles: Vehicle[] = state.values.vehicles.map((v, idx) => ({
+      id: `VEH-${String(baseVehNum + idx).padStart(4, "0")}`,
+      customerId,
+      plateNo: v.plateNo.trim().toUpperCase(),
+      make: v.make.trim(),
+      model: v.model.trim(),
+      year: v.year.trim() ? Number(v.year) : undefined,
+      engineType: v.engineType.trim() || undefined,
+      vin: v.vin.trim().toUpperCase() || undefined,
+      fuelType: v.fuelType,
+      transmission: v.transmission,
+      audit,
+    }));
+
+    addCustomer(newCustomer, newVehicles);
+
+    if (openJobAfter && onSavedCreateJob && newVehicles[0]) {
+      onSavedCreateJob(newCustomer, newVehicles[0]);
+    } else {
+      onSaved(newCustomer, newVehicles);
+    }
   };
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
-
-    const cleanPlate = plateNo.trim().toUpperCase();
-    const yearNumber = Number(year);
-    const thisYear = new Date().getFullYear();
-    const otherVehicleWithPlate = findVehicleByPlate(cleanPlate);
-
-    const problems: string[] = [];
-    if (firstName.trim() === "") problems.push("Enter the first name.");
-    if (lastName.trim() === "") problems.push("Enter the last name.");
-    if (address.trim() === "") problems.push("Enter the address.");
-    if (!/^0\d{9}$/.test(phone.replace(/\s/g, ""))) problems.push("Enter a 10-digit telephone number, e.g. 072 589 3215.");
-    if (email !== "" && !/^\S+@\S+\.\S+$/.test(email)) problems.push("Enter a valid email address.");
-    if (cleanPlate === "") problems.push("Enter the licence plate.");
-    else if (otherVehicleWithPlate && otherVehicleWithPlate.plateNo !== editingPlate)
-      problems.push(`${cleanPlate} is already registered to another vehicle.`);
-    if (!(yearNumber >= 1980 && yearNumber <= thisYear + 1)) problems.push(`Enter a year between 1980 and ${thisYear + 1}.`);
-    if (make === "") problems.push("Select the make.");
-    if (model.trim() === "") problems.push("Enter the model.");
-
-    if (problems.length > 0) {
-      setErrors(problems);
-      return;
-    }
-
-    const savedCustomer: Customer = {
-      id: customer?.id ?? nextCustomerId(),
-      firstName: firstName.trim(),
-      lastName: lastName.trim(),
-      address: address.trim(),
-      phone: phone.trim(),
-      email: email.trim(),
-      joinedAt: customer?.joinedAt ?? new Date().toLocaleDateString("en-CA"),
-    };
-    const savedVehicle: Vehicle = {
-      vin: vin.trim(),
-      plateNo: cleanPlate,
-      year: yearNumber,
-      make,
-      model: model.trim(),
-      colour: ownedVehicles.find((v) => v.plateNo === editingPlate)?.colour ?? "",
-      customerId: savedCustomer.id,
-    };
-
-    if (isEditing) {
-      updateCustomer(savedCustomer);
-      if (editingPlate) updateVehicle(editingPlate, savedVehicle);
-      else addVehicle(savedVehicle); // the customer had no vehicle yet
-    } else {
-      addCustomer(savedCustomer, savedVehicle);
-    }
-    onSaved(savedCustomer);
+    commitSave(false);
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <form
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="customer-form-title"
-        onSubmit={handleSubmit}
-        noValidate
-        className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl"
-      >
-        <div className="rounded-2xl border border-slate-300">
-          {/* Title */}
-          <div className="flex items-start justify-between px-6 pt-6">
-            <div>
-              <h2 id="customer-form-title" className="text-3xl font-bold text-slate-900">
-                {isEditing ? "Edit Customer Details" : "Add New Customer"}
-              </h2>
-              <p className="mt-1 text-xs font-medium text-slate-500">
-                {isEditing ? `Customer ID ${customer.id}` : "A new customer registration"}
-              </p>
-            </div>
-            <button type="button" onClick={onClose} aria-label="Close" className="text-blue-900 hover:text-blue-600">
-              <X size={22} />
-            </button>
-          </div>
-
-          {errors.length > 0 && (
-            <ul role="alert" className="mx-6 mt-4 list-inside list-disc rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
-              {errors.map((err) => (
-                <li key={err}>{err}</li>
-              ))}
-            </ul>
-          )}
-
-          {/* Personal information */}
-          <div className="border-b border-slate-200 px-6 pb-7 pt-6">
-            <h3 className="font-semibold text-blue-800/80">Customer Personal Information</h3>
-            <div className="mt-5 grid grid-cols-1 gap-x-24 gap-y-5 sm:grid-cols-2">
-              <Field label="First Name *" htmlFor="cf-first">
-                <input id="cf-first" value={firstName} onChange={(e) => setFirstName(e.target.value)}
-                  placeholder="eg: Lasith" className={inputClass} />
-              </Field>
-              <Field label="Last Name *" htmlFor="cf-last">
-                <input id="cf-last" value={lastName} onChange={(e) => setLastName(e.target.value)}
-                  placeholder="eg: Perera" className={inputClass} />
-              </Field>
-              <Field label="Address *" htmlFor="cf-address">
-                <input id="cf-address" value={address} onChange={(e) => setAddress(e.target.value)}
-                  placeholder="eg: Maradana, Colombo 10" className={inputClass} />
-              </Field>
-              <Field label="Telephone Number *" htmlFor="cf-phone">
-                <input id="cf-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)}
-                  placeholder="eg: 0725893215" className={inputClass} />
-              </Field>
-              <Field label="Email" htmlFor="cf-email">
-                <input id="cf-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)}
-                  placeholder="eg: lasith@gmail.com" className={inputClass} />
-              </Field>
-            </div>
-          </div>
-
-          {/* Vehicle information */}
-          <div className="px-6 pb-8 pt-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h3 className="font-semibold text-blue-800/80">Vehicle Information</h3>
-              {ownedVehicles.length > 1 && (
-                <label className="flex items-center gap-2 text-sm text-slate-600">
-                  Vehicle
-                  <select
-                    value={editingPlate}
-                    onChange={(e) => chooseVehicle(e.target.value)}
-                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm"
-                  >
-                    {ownedVehicles.map((v) => (
-                      <option key={v.plateNo} value={v.plateNo}>
-                        {v.make} {v.model} · {v.plateNo}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-            </div>
-            <div className="mt-5 grid grid-cols-1 gap-x-16 gap-y-5 sm:grid-cols-3">
-              <Field label="VIN" htmlFor="cf-vin">
-                <input id="cf-vin" value={vin} onChange={(e) => setVin(e.target.value)}
-                  placeholder="Enter your VIN" className={inputClass} />
-              </Field>
-              <Field label="Licence Plate *" htmlFor="cf-plate">
-                <input id="cf-plate" value={plateNo} onChange={(e) => setPlateNo(e.target.value)}
-                  placeholder="Enter your licence plate" className={`${inputClass} uppercase placeholder:normal-case`} />
-              </Field>
-              <Field label="Year *" htmlFor="cf-year">
-                <input id="cf-year" type="number" value={year} onChange={(e) => setYear(e.target.value)}
-                  placeholder="YYYY" className={inputClass} />
-              </Field>
-            </div>
-            <div className="mt-5 grid grid-cols-1 gap-x-24 gap-y-5 sm:grid-cols-2">
-              <Field label="Make *" htmlFor="cf-make">
-                <select id="cf-make" value={make} onChange={(e) => setMake(e.target.value)} className={inputClass}>
-                  <option value="">Select make</option>
-                  {vehicleMakes.map((m) => (
-                    <option key={m}>{m}</option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Model *" htmlFor="cf-model">
-                <input id="cf-model" value={model} onChange={(e) => setModel(e.target.value)}
-                  placeholder="eg: Camry" className={inputClass} />
-              </Field>
-            </div>
-          </div>
-        </div>
-
-        {/* Buttons */}
-        <div className="mt-6 flex justify-end gap-10">
+    <Modal
+      title="Add Walk-in Customer"
+      badge={
+        <Badge tone="grey" dot>
+          Walk-in
+        </Badge>
+      }
+      subtitle="Registered customers sign up from the customer app."
+      size="lg"
+      onClose={onClose}
+      footer={
+        <>
           <button
             type="button"
             onClick={onClose}
-            className="rounded px-10 py-3 text-sm font-semibold text-white bg-yellow-400 hover:bg-yellow-500"
+            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             Cancel
           </button>
           <button
-            type="submit"
-            className="inline-flex items-center gap-2 rounded bg-blue-900 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-800"
+            type="button"
+            onClick={() => commitSave(false)}
+            className="rounded-lg border border-[#1e3a8a] bg-white px-4 py-2 text-sm font-medium text-[#1e3a8a] hover:bg-blue-50"
           >
-            <Save size={16} /> {isEditing ? "Save Changes" : "Save Customer"}
+            Save Customer
           </button>
-        </div>
+          <button
+            type="button"
+            onClick={() => commitSave(true)}
+            className="rounded-lg bg-[#1e3a8a] px-4 py-2 text-sm font-medium text-white hover:bg-[#172e6e]"
+          >
+            Save & Create Job Card
+          </button>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit} noValidate className="space-y-5">
+        <PersonalFields
+          values={state.values}
+          errors={state.errors.personal}
+          onChange={(field, value) => dispatch({ type: "SET_FIELD", field, value })}
+          onNavigateProfile={onClose}
+        />
+
+        <section className="rounded-xl border border-slate-200 bg-white p-5">
+          <h3 className="mb-4 text-sm font-semibold text-[#1e3a8a]">
+            Vehicle Information
+          </h3>
+
+          <div className="space-y-6 divide-y divide-slate-200">
+            {state.values.vehicles.map((vehicle, index) => (
+              <div key={index} className={index > 0 ? "pt-5" : ""}>
+                <VehicleFields
+                  index={index}
+                  title={
+                    state.values.vehicles.length > 1
+                      ? `Vehicle ${index + 1}`
+                      : undefined
+                  }
+                  values={vehicle}
+                  errors={state.errors.vehicles[index] ?? {}}
+                  canRemove={state.values.vehicles.length > 1}
+                  onRemove={() => dispatch({ type: "REMOVE_VEHICLE", index })}
+                  onChange={(field, value) =>
+                    dispatch({ type: "SET_VEHICLE_FIELD", index, field, value })
+                  }
+                />
+              </div>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => dispatch({ type: "ADD_VEHICLE" })}
+            className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-[#1d4ed8] hover:underline"
+          >
+            <Plus size={15} aria-hidden="true" />
+            Add another vehicle
+          </button>
+        </section>
       </form>
-    </div>
+    </Modal>
   );
 }

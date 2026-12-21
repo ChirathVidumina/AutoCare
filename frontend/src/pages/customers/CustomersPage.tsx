@@ -1,6 +1,7 @@
 import { useReducer, useState } from "react";
 import { Link } from "react-router-dom";
 import {
+  CheckCircle2,
   Eye,
   Pencil,
   Plus,
@@ -19,13 +20,14 @@ import {
   getVehiclesByCustomer,
 } from "../../mocks/customersData";
 import { getJobCardsByCustomer } from "../../mocks/jobCardsData";
-import type { Customer, CustomerType } from "../../types/operations";
+import type { Customer, CustomerType, Vehicle } from "../../types/operations";
 import { formatDate, formatPhone, fullName } from "../../utils/formatters";
 import Badge, { badgeToneFor } from "../../components/ui/Badge";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import Modal from "../../components/ui/Modal";
 import Pagination from "../../components/ui/Pagination";
 import StatCard from "../../components/ui/StatCard";
+import CustomerFormModal from "../../components/operations/CustomerFormModal";
 
 type TypeFilter = "All" | CustomerType;
 type SortOption = "lastVisit" | "name" | "newest";
@@ -67,7 +69,9 @@ export default function CustomersPage() {
   const [filters, dispatch] = useReducer(filterReducer, initialFilters);
   const [, setVersion] = useState(0);
   const [archiveTarget, setArchiveTarget] = useState<Customer | null>(null);
-  const [formTarget, setFormTarget] = useState<Customer | "new" | null>(null);
+  const [addingCustomer, setAddingCustomer] = useState(false);
+  const [editTarget, setEditTarget] = useState<Customer | null>(null);
+  const [notice, setNotice] = useState<{ text: string; customerId?: string } | null>(null);
 
   const visibleCustomers = customers.filter((c) => !c.archived);
 
@@ -136,6 +140,26 @@ export default function CustomersPage() {
     setVersion((v) => v + 1);
   };
 
+  const handleCustomerSaved = (customer: Customer, savedVehicles: Vehicle[]) => {
+    setAddingCustomer(false);
+    setVersion((v) => v + 1);
+    setNotice({
+      text: `${fullName(customer.firstName, customer.lastName)} (${customer.id}) added with ${
+        savedVehicles.length
+      } ${savedVehicles.length === 1 ? "vehicle" : "vehicles"}.`,
+      customerId: customer.id,
+    });
+  };
+
+  const handleSavedCreateJob = (customer: Customer, vehicle: Vehicle) => {
+    setAddingCustomer(false);
+    setVersion((v) => v + 1);
+    setNotice({
+      text: `${fullName(customer.firstName, customer.lastName)} (${vehicle.plateNo}) saved. Job card pre-fill will open here after Step 9.`,
+      customerId: customer.id,
+    });
+  };
+
   return (
     <div className="min-h-full bg-[#f5f7fb] p-6 sm:p-8">
       {/* Header */}
@@ -149,7 +173,7 @@ export default function CustomersPage() {
 
         <button
           type="button"
-          onClick={() => setFormTarget("new")}
+          onClick={() => setAddingCustomer(true)}
           className="inline-flex items-center gap-2 rounded-lg bg-[#1e3a8a] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#172e6e]"
         >
           <Plus size={18} aria-hidden="true" />
@@ -182,6 +206,31 @@ export default function CustomersPage() {
           icon={<UserPlus size={20} />}
         />
       </div>
+
+      {notice && (
+        <div
+          role="status"
+          className="mt-5 flex flex-wrap items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
+        >
+          <CheckCircle2 size={17} aria-hidden="true" />
+          <span>{notice.text}</span>
+          {notice.customerId && (
+            <Link
+              to={`/customers/${notice.customerId}`}
+              className="font-semibold text-[#1d4ed8] underline"
+            >
+              Open profile
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={() => setNotice(null)}
+            className="ml-auto text-xs font-medium text-emerald-700 hover:underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Search & Filters */}
       <div className="mt-6 flex flex-wrap items-center gap-3">
@@ -278,7 +327,7 @@ export default function CustomersPage() {
                       </Link>
                       <button
                         type="button"
-                        onClick={() => setFormTarget(customer)}
+                        onClick={() => setEditTarget(customer)}
                         aria-label={`Edit ${name}`}
                         title="Edit customer"
                         className="text-slate-500 transition-colors hover:text-[#1e3a8a]"
@@ -341,16 +390,25 @@ export default function CustomersPage() {
         />
       )}
 
-      {/* Temporary placeholder until CustomerFormModal is rebuilt in Steps 4 & 5 */}
-      {formTarget && (
+      {/* Add Walk-in Customer Modal (A05.02 / A05.02a) */}
+      {addingCustomer && (
+        <CustomerFormModal
+          onClose={() => setAddingCustomer(false)}
+          onSaved={handleCustomerSaved}
+          onSavedCreateJob={handleSavedCreateJob}
+        />
+      )}
+
+      {/* Temporary placeholder until Edit Mode is added in Step 5 */}
+      {editTarget && (
         <Modal
-          title={formTarget === "new" ? "Add Walk-in Customer" : "Edit Customer"}
+          title="Edit Customer"
           size="sm"
-          onClose={() => setFormTarget(null)}
+          onClose={() => setEditTarget(null)}
           footer={
             <button
               type="button"
-              onClick={() => setFormTarget(null)}
+              onClick={() => setEditTarget(null)}
               className="rounded-lg bg-[#1e3a8a] px-4 py-2 text-sm font-medium text-white hover:bg-[#172e6e]"
             >
               Close
@@ -358,8 +416,7 @@ export default function CustomersPage() {
           }
         >
           <p className="text-sm text-[#566174]">
-            The updated {formTarget === "new" ? "Add Walk-in Customer" : "Edit Customer"} form is
-            built in Steps 4 and 5.
+            Edit Customer mode is added in Step 5.
           </p>
         </Modal>
       )}
