@@ -1,159 +1,439 @@
-import { getJobCardTotals, jobCards } from "./jobCardsData";
-
-// Matches the CUSTOMER and VEHICLE tables in the ER diagram.
-export type Customer = {
-  id: string; // e.g. "CUS-0001"
-  firstName: string;
-  lastName: string;
-  phone: string;
-  email: string;
-  address: string;
-  joinedAt: string; // YYYY-MM-DD
-};
-
-export type Vehicle = {
-  vin: string;
-  plateNo: string;
-  make: string;
-  model: string;
-  year: number;
-  colour: string;
-  customerId: string; // the owner (foreign key to Customer.id)
-};
-
-/**
- * Active   = one of their vehicles is being worked on now (job card In Progress)
- * Pending  = a vehicle is booked in but work has not started (job card Open)
- * Inactive = no vehicle in the workshop
- */
-export type CustomerStatus = "Active" | "Pending" | "Inactive";
+import type { Customer, Vehicle } from "../types/operations";
+import { getJobCardsByCustomer } from "./jobCardsData";
 
 export const customers: Customer[] = [
-  { id: "CUS-0001", firstName: "Kamal", lastName: "Perera", phone: "077 852 7896", email: "kamal.perera@gmail.com", address: "42, John Road, Kurunegala", joinedAt: "2019-03-15" },
-  { id: "CUS-0002", firstName: "Amila", lastName: "Prasad", phone: "071 902 3344", email: "amila@gmail.com", address: "15, Lake Road, Kurunegala", joinedAt: "2019-08-02" },
-  { id: "CUS-0003", firstName: "Sachini", lastName: "Jayawardena", phone: "072 645 3310", email: "sachini.j@gmail.com", address: "21, Hill Street, Dehiwala", joinedAt: "2018-05-20" },
-  { id: "CUS-0004", firstName: "Mohamed", lastName: "Rizan", phone: "075 118 4402", email: "rizan.m@outlook.com", address: "88, Main Street, Negombo", joinedAt: "2020-01-11" },
-  { id: "CUS-0005", firstName: "Ishara", lastName: "Fernando", phone: "071 556 2340", email: "ishara.f@yahoo.com", address: "7/2, Lake Drive, Kandy", joinedAt: "2021-06-09" },
-  { id: "CUS-0006", firstName: "Nadeesha", lastName: "Silva", phone: "070 223 4567", email: "nadeesha.s@gmail.com", address: "12, Flower Road, Colombo 07", joinedAt: "2022-02-14" },
-  { id: "CUS-0007", firstName: "Saman", lastName: "Kumara", phone: "077 412 9081", email: "saman.k@gmail.com", address: "18, Temple Road, Maharagama", joinedAt: "2023-04-03" },
-  { id: "CUS-0008", firstName: "Ruwan", lastName: "Jayasinghe", phone: "076 980 1122", email: "ruwanj@gmail.com", address: "45, Galle Road, Moratuwa", joinedAt: "2024-07-19" },
-  { id: "CUS-0009", firstName: "Dilini", lastName: "Fernando", phone: "071 330 9876", email: "dilini.fernando@gmail.com", address: "3, Station Road, Panadura", joinedAt: "2025-01-27" },
-  { id: "CUS-0010", firstName: "Anura", lastName: "Jayanatha", phone: "078 221 7765", email: "anura.j@yahoo.com", address: "56, Baseline Road, Colombo 09", joinedAt: "2023-09-30" },
-  { id: "CUS-0011", firstName: "Lasith", lastName: "Perera", phone: "072 589 3215", email: "lasith.perera@gmail.com", address: "Maradana, Colombo 10", joinedAt: "2026-10-08" },
-  { id: "CUS-0012", firstName: "Nuwan", lastName: "Chinthaka", phone: "077 334 1209", email: "nuwan.c@gmail.com", address: "9, Kandy Road, Kadawatha", joinedAt: "2026-10-15" },
+  {
+    id: "CUS-0001",
+    type: "Registered",
+    firstName: "Amila",
+    lastName: "Ranathunga",
+    phone: "+94771234567",
+    email: "amila.r@gmail.com",
+    street: "14 Temple Road",
+    city: "Kandy",
+    accountActive: true,
+    archived: false,
+    audit: {
+      createdBy: "Kasun Perera",
+      createdAt: "2025-03-02T09:00:00",
+      updatedBy: "Amila Ranathunga",
+      updatedAt: "2026-12-09T14:20:00",
+    },
+  },
+  {
+    id: "CUS-0002",
+    type: "Walk-in",
+    firstName: "Nuwan",
+    lastName: "Chinthaka",
+    phone: "+94714567821",
+    email: "nuwan.c@gmail.com",
+    street: "25 Maradana Road",
+    city: "Colombo 10",
+    archived: false,
+    audit: {
+      createdBy: "Kasun Perera",
+      createdAt: "2026-11-02T10:15:00",
+      updatedBy: "Nimali Fernando",
+      updatedAt: "2026-12-10T11:30:00",
+    },
+  },
+  {
+    id: "CUS-0003",
+    type: "Registered",
+    firstName: "Anura",
+    lastName: "Jayanatha",
+    phone: "+94768892314",
+    email: "anura.j@gmail.com",
+    street: "56 Baseline Road",
+    city: "Colombo 09",
+    accountActive: true,
+    archived: false,
+    audit: {
+      createdBy: "Kasun Perera",
+      createdAt: "2025-09-30T11:00:00",
+    },
+  },
+  {
+    id: "CUS-0004",
+    type: "Walk-in",
+    firstName: "Yohan",
+    lastName: "Thimira",
+    phone: "+94703345590",
+    email: "yohan.t@gmail.com",
+    street: "18 Galle Road",
+    city: "Dehiwala",
+    archived: false,
+    audit: {
+      createdBy: "Nimali Fernando",
+      createdAt: "2026-12-06T09:40:00",
+    },
+  },
+  {
+    id: "CUS-0005",
+    type: "Registered",
+    firstName: "Jagath",
+    lastName: "Anura",
+    phone: "+94752209187",
+    email: "jagath.a@gmail.com",
+    street: "88 Main Street",
+    city: "Negombo",
+    accountActive: true,
+    archived: false,
+    audit: {
+      createdBy: "Kasun Perera",
+      createdAt: "2025-05-14T13:20:00",
+    },
+  },
+  {
+    id: "CUS-0006",
+    type: "Walk-in",
+    firstName: "Mahesh",
+    lastName: "Sandaru",
+    phone: "+94779086643",
+    email: "mahesh.s@gmail.com",
+    street: "12 Flower Road",
+    city: "Colombo 07",
+    archived: false,
+    audit: {
+      createdBy: "Nimali Fernando",
+      createdAt: "2026-11-28T15:10:00",
+    },
+  },
+  {
+    id: "CUS-0007",
+    type: "Registered",
+    firstName: "Dilani",
+    lastName: "Jayasinghe",
+    phone: "+94725610039",
+    email: "dilani.j@gmail.com",
+    street: "3 Station Road",
+    city: "Panadura",
+    accountActive: true,
+    archived: false,
+    audit: {
+      createdBy: "Kasun Perera",
+      createdAt: "2026-01-27T08:50:00",
+    },
+  },
+  {
+    id: "CUS-0008",
+    type: "Walk-in",
+    firstName: "Tharindu",
+    lastName: "Silva",
+    phone: "+94781174452",
+    email: "tharindu.s@gmail.com",
+    street: "45 Galle Road",
+    city: "Moratuwa",
+    archived: false,
+    audit: {
+      createdBy: "Kasun Perera",
+      createdAt: "2026-12-15T09:10:00",
+    },
+  },
 ];
 
 export const vehicles: Vehicle[] = [
-  { vin: "NKE165-7021456", plateNo: "CAB-4521", make: "Toyota", model: "Axio", year: 2015, colour: "White", customerId: "CUS-0001" },
-  { vin: "GRS200-1234678", plateNo: "ABC-2172", make: "Toyota", model: "Crown", year: 2010, colour: "Silver Metallic", customerId: "CUS-0002" },
-  { vin: "ACV50-8857954", plateNo: "CBK-2134", make: "Toyota", model: "Camry", year: 2018, colour: "Grey", customerId: "CUS-0002" },
-  { vin: "V98W-0405521", plateNo: "WP-KD-5544", make: "Mitsubishi", model: "Montero", year: 2012, colour: "Grey", customerId: "CUS-0003" },
-  { vin: "RU3-1207765", plateNo: "CBH-7788", make: "Honda", model: "Vezel", year: 2017, colour: "Black", customerId: "CUS-0004" },
-  { vin: "NZT260-3145578", plateNo: "CAA-9090", make: "Toyota", model: "Premio", year: 2016, colour: "Silver", customerId: "CUS-0005" },
-  { vin: "GP1-1098834", plateNo: "CAF-2201", make: "Honda", model: "Fit", year: 2014, colour: "Red", customerId: "CUS-0006" },
-  { vin: "NHP10-6612093", plateNo: "WP-3345", make: "Toyota", model: "Aqua", year: 2017, colour: "Pearl White", customerId: "CUS-0007" },
-  { vin: "ZE1-0213347", plateNo: "KJ-7712", make: "Nissan", model: "Leaf", year: 2018, colour: "Blue", customerId: "CUS-0008" },
-  { vin: "MH55S-2290011", plateNo: "CAD-1190", make: "Suzuki", model: "Wagon R", year: 2019, colour: "Silver", customerId: "CUS-0009" },
-  { vin: "KDH201-0099821", plateNo: "PH-4471", make: "Toyota", model: "Hiace", year: 2014, colour: "White", customerId: "CUS-0010" },
-  { vin: "ASV70-23GD730", plateNo: "CBC-9585", make: "Toyota", model: "Camry", year: 2019, colour: "White", customerId: "CUS-0011" },
-  { vin: "FC1-4402118", plateNo: "KP-1180", make: "Honda", model: "Civic", year: 2016, colour: "Black", customerId: "CUS-0012" },
+  {
+    id: "VEH-0001",
+    customerId: "CUS-0001",
+    plateNo: "WP CAB-4521",
+    make: "Toyota",
+    model: "Aqua",
+    year: 2018,
+    engineType: "1.5L Hybrid",
+    vin: "NHP10-6781234",
+    fuelType: "Hybrid",
+    transmission: "Auto",
+    audit: {
+      createdBy: "Kasun Perera",
+      createdAt: "2025-03-02T09:05:00",
+      updatedBy: "Amila Ranathunga",
+      updatedAt: "2026-12-09T14:20:00",
+    },
+  },
+  {
+    id: "VEH-0002",
+    customerId: "CUS-0001",
+    plateNo: "CP KX-7712",
+    make: "Honda",
+    model: "Vezel",
+    year: 2015,
+    engineType: "1.5L i-VTEC",
+    fuelType: "Petrol",
+    transmission: "Auto",
+    audit: {
+      createdBy: "Kasun Perera",
+      createdAt: "2025-08-12T10:00:00",
+    },
+  },
+  {
+    id: "VEH-0003",
+    customerId: "CUS-0002",
+    plateNo: "WP KA-3390",
+    make: "Suzuki",
+    model: "Wagon R",
+    year: 2012,
+    engineType: "660cc Petrol",
+    fuelType: "Petrol",
+    transmission: "Manual",
+    audit: {
+      createdBy: "Kasun Perera",
+      createdAt: "2026-11-02T10:15:00",
+    },
+  },
+  {
+    id: "VEH-0004",
+    customerId: "CUS-0003",
+    plateNo: "WP CAR-2290",
+    make: "Toyota",
+    model: "Premio",
+    year: 2016,
+    engineType: "1.5L Petrol",
+    fuelType: "Petrol",
+    transmission: "Auto",
+    audit: {
+      createdBy: "Kasun Perera",
+      createdAt: "2025-09-30T11:05:00",
+    },
+  },
+  {
+    id: "VEH-0005",
+    customerId: "CUS-0004",
+    plateNo: "WP KP-3345",
+    make: "Nissan",
+    model: "Leaf",
+    year: 2018,
+    engineType: "Electric 40kWh",
+    fuelType: "Electric",
+    transmission: "Auto",
+    audit: {
+      createdBy: "Nimali Fernando",
+      createdAt: "2026-12-06T09:42:00",
+    },
+  },
+  {
+    id: "VEH-0006",
+    customerId: "CUS-0005",
+    plateNo: "WP CAE-5520",
+    make: "Mitsubishi",
+    model: "Montero",
+    year: 2012,
+    engineType: "3.2L Diesel",
+    fuelType: "Diesel",
+    transmission: "Auto",
+    audit: {
+      createdBy: "Kasun Perera",
+      createdAt: "2025-05-14T13:25:00",
+    },
+  },
+  {
+    id: "VEH-0007",
+    customerId: "CUS-0005",
+    plateNo: "WP CAD-1190",
+    make: "Suzuki",
+    model: "Wagon R",
+    year: 2019,
+    engineType: "660cc Hybrid",
+    fuelType: "Hybrid",
+    transmission: "Auto",
+    audit: {
+      createdBy: "Kasun Perera",
+      createdAt: "2025-06-10T11:00:00",
+    },
+  },
+  {
+    id: "VEH-0008",
+    customerId: "CUS-0005",
+    plateNo: "CP CBH-7788",
+    make: "Honda",
+    model: "Vezel",
+    year: 2017,
+    engineType: "1.5L Hybrid",
+    fuelType: "Hybrid",
+    transmission: "Auto",
+    audit: {
+      createdBy: "Kasun Perera",
+      createdAt: "2026-02-18T14:30:00",
+    },
+  },
+  {
+    id: "VEH-0009",
+    customerId: "CUS-0006",
+    plateNo: "WP CAA-9090",
+    make: "Toyota",
+    model: "Premio",
+    year: 2016,
+    engineType: "1.5L Petrol",
+    fuelType: "Petrol",
+    transmission: "Auto",
+    audit: {
+      createdBy: "Nimali Fernando",
+      createdAt: "2026-11-28T15:12:00",
+    },
+  },
+  {
+    id: "VEH-0010",
+    customerId: "CUS-0007",
+    plateNo: "WP CBB-7781",
+    make: "Honda",
+    model: "Fit",
+    year: 2015,
+    engineType: "1.5L Hybrid",
+    fuelType: "Hybrid",
+    transmission: "Auto",
+    audit: {
+      createdBy: "Kasun Perera",
+      createdAt: "2026-01-27T08:55:00",
+    },
+  },
+  {
+    id: "VEH-0011",
+    customerId: "CUS-0008",
+    plateNo: "WP CBA-4521",
+    make: "Toyota",
+    model: "Axio",
+    year: 2015,
+    engineType: "1.5L Hybrid",
+    fuelType: "Hybrid",
+    transmission: "Auto",
+    audit: {
+      createdBy: "Kasun Perera",
+      createdAt: "2026-12-15T09:12:00",
+    },
+  },
 ];
 
-export const fullName = (c: Customer) => `${c.firstName} ${c.lastName}`;
+// ----- Normalization helpers -----
 
-/** "2026-10-22" -> "22 Oct 2026" */
-export const formatDate = (iso: string) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+function normalizePhone(phone: string): string {
+  const digits = phone.replace(/[^\d]/g, "");
+  if (digits.startsWith("94") && digits.length === 11) return `+${digits}`;
+  if (digits.startsWith("0") && digits.length === 10) return `+94${digits.slice(1)}`;
+  if (digits.startsWith("7") && digits.length === 9) return `+94${digits}`;
+  return phone.replace(/\s+/g, "");
+}
 
-export function getCustomerById(id: string | undefined) {
+function normalizePlate(plate: string): string {
+  return plate.replace(/\s+/g, "").toUpperCase();
+}
+
+function normalizeVin(vin: string): string {
+  return vin.replace(/\s+/g, "").toUpperCase();
+}
+
+// ----- Lookups -----
+
+export function getCustomerById(id: string | undefined): Customer | undefined {
   return customers.find((c) => c.id === id);
 }
 
-export function getCustomerVehicles(customerId: string) {
+export function getVehiclesByCustomer(customerId: string): Vehicle[] {
   return vehicles.filter((v) => v.customerId === customerId);
 }
 
-/** A customer's job cards, found through their vehicles' plate numbers. Newest first. */
-export function getCustomerJobCards(customerId: string) {
-  const plates = new Set(getCustomerVehicles(customerId).map((v) => v.plateNo));
-  return jobCards
-    .filter((j) => plates.has(j.plateNo))
-    .sort((a, b) => `${b.createdAt} ${b.createdTime}`.localeCompare(`${a.createdAt} ${a.createdTime}`));
+export function getVehicleById(id: string | undefined): Vehicle | undefined {
+  return vehicles.find((v) => v.id === id);
 }
 
-
-export function getCustomerStats(customerId: string) {
-  const jobs = getCustomerJobCards(customerId);
-  const totalSpend = jobs
-    .filter((j) => j.status === "Completed" || j.status === "Invoiced")
-    .reduce((sum, j) => sum + getJobCardTotals(j).grandTotal, 0);
-  const lastVisit = jobs.length > 0 ? jobs[0].createdAt : null;
-
-  let status: CustomerStatus = "Inactive";
-  if (jobs.some((j) => j.status === "In Progress")) status = "Active";
-  else if (jobs.some((j) => j.status === "Open")) status = "Pending";
-
-  const lastJob = jobs.length > 0 ? jobs[0] : null;
-  // what was done (or requested) on the latest visit
-  const lastServiceType = lastJob
-    ? lastJob.services[0]?.description ?? lastJob.issue.split(":")[0]
-    : null;
-
-  return { visits: jobs.length, totalSpend, lastVisit, lastJob, lastServiceType, status };
+export function findCustomerByPhone(phone: string, exceptId?: string): Customer | undefined {
+  const target = normalizePhone(phone);
+  if (!target) return undefined;
+  return customers.find(
+    (c) => c.id !== exceptId && normalizePhone(c.phone) === target
+  );
 }
 
-export const vehicleMakes = [
-  "Toyota", "Honda", "Nissan", "Suzuki", "Mitsubishi", "Mazda", "Hyundai", "Kia",
-  "Micro", "Tata", "BMW", "Mercedes-Benz", "Audi", "Other",
-];
+export function findVehicleByPlate(plate: string, exceptId?: string): Vehicle | undefined {
+  const target = normalizePlate(plate);
+  if (!target) return undefined;
+  return vehicles.find(
+    (v) => v.id !== exceptId && normalizePlate(v.plateNo) === target
+  );
+}
 
-/** Next free customer number, e.g. "CUS-0013". */
-export function nextCustomerId() {
-  const highest = Math.max(0, ...customers.map((c) => Number(c.id.replace("CUS-", ""))));
+export function findVehicleByVin(vin: string, exceptId?: string): Vehicle | undefined {
+  const target = normalizeVin(vin);
+  if (!target) return undefined;
+  return vehicles.find(
+    (v) => v.id !== exceptId && v.vin !== undefined && normalizeVin(v.vin) === target
+  );
+}
+
+export function isPhoneTaken(phone: string, exceptId?: string): boolean {
+  return findCustomerByPhone(phone, exceptId) !== undefined;
+}
+
+export function isPlateTaken(plate: string, exceptId?: string): boolean {
+  return findVehicleByPlate(plate, exceptId) !== undefined;
+}
+
+export function isVinTaken(vin: string, exceptId?: string): boolean {
+  return findVehicleByVin(vin, exceptId) !== undefined;
+}
+
+// ----- ID generators -----
+
+export function nextCustomerId(): string {
+  const highest = Math.max(
+    0,
+    ...customers.map((c) => Number(c.id.replace("CUS-", "")) || 0)
+  );
   return `CUS-${String(highest + 1).padStart(4, "0")}`;
 }
 
-/** Finds the vehicle that already uses this plate (ignoring spaces and case). */
-export function findVehicleByPlate(plateNo: string) {
-  const clean = (p: string) => p.replace(/\s/g, "").toUpperCase();
-  return vehicles.find((v) => clean(v.plateNo) === clean(plateNo));
+export function nextVehicleId(): string {
+  const highest = Math.max(
+    0,
+    ...vehicles.map((v) => Number(v.id.replace("VEH-", "")) || 0)
+  );
+  return `VEH-${String(highest + 1).padStart(4, "0")}`;
 }
 
-/*
- * TEMPORARY: the functions below change the lists in memory (lost on page refresh).
- * When the backend is ready, each one becomes an API request (POST / PUT).
+/**
+ * Returns false when the customer has any job card that is Open, In progress,
+ * or Completed (not yet invoiced).
  */
-
-export function addCustomer(customer: Customer, vehicle: Vehicle) {
-  customers.push(customer);
-  vehicles.push(vehicle);
+export function canArchiveCustomer(customerId: string): boolean {
+  const jobs = getJobCardsByCustomer(customerId);
+  return !jobs.some(
+    (j) =>
+      j.status === "Open" ||
+      j.status === "In progress" ||
+      j.status === "Completed"
+  );
 }
 
-export function addVehicle(vehicle: Vehicle) {
-  vehicles.push(vehicle);
-}
+// ----- TEMPORARY in-memory mutations (replaced by API calls later) -----
 
-export function updateCustomer(updated: Customer) {
-  const index = customers.findIndex((c) => c.id === updated.id);
-  if (index === -1) return;
-  customers[index] = updated;
-
-  // keep the copies on this customer's job cards up to date
-  for (const job of getCustomerJobCards(updated.id)) {
-    job.customer = fullName(updated);
-    job.customerInfo = { ...job.customerInfo, phone: updated.phone, email: updated.email, address: updated.address };
+export function addCustomer(customer: Customer, newVehicles: Vehicle[] = []): void {
+  customers.unshift(customer);
+  for (const v of newVehicles) {
+    vehicles.push(v);
   }
 }
 
-export function updateVehicle(oldPlateNo: string, updated: Vehicle) {
-  const index = vehicles.findIndex((v) => v.plateNo === oldPlateNo);
-  if (index === -1) return;
-  vehicles[index] = updated;
+export function updateCustomer(updated: Customer): void {
+  const index = customers.findIndex((c) => c.id === updated.id);
+  if (index !== -1) {
+    customers[index] = updated;
+  }
+}
 
-  // job cards find their vehicle by plate, so move them to the new plate too
-  for (const job of jobCards.filter((j) => j.plateNo === oldPlateNo)) {
-    job.plateNo = updated.plateNo;
-    job.vehicle = `${updated.make} ${updated.model}`;
-    job.vehicleInfo = { ...job.vehicleInfo, vin: updated.vin || job.vehicleInfo.vin, year: updated.year };
+export function archiveCustomer(customerId: string): boolean {
+  if (!canArchiveCustomer(customerId)) return false;
+  const target = customers.find((c) => c.id === customerId);
+  if (!target) return false;
+  target.archived = true;
+  return true;
+}
+
+export function addVehicle(vehicle: Vehicle): void {
+  vehicles.push(vehicle);
+}
+
+export function updateVehicle(updated: Vehicle): void {
+  const index = vehicles.findIndex((v) => v.id === updated.id);
+  if (index !== -1) {
+    vehicles[index] = updated;
   }
 }
