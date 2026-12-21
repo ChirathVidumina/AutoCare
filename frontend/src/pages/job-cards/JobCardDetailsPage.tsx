@@ -16,10 +16,10 @@ import LeadMechanicCard from "../../components/job-cards/LeadMechanicCard";
 import PartsTable from "../../components/job-cards/PartsTable";
 import TasksTable from "../../components/job-cards/TasksTable";
 import VehicleCard from "../../components/job-cards/VehicleCard";
+import AddPartModal from "../../components/operations/AddPartModal";
 import AddServiceModal from "../../components/operations/AddServiceModal";
 import InspectionPhotos from "../../components/operations/InspectionPhotos";
 import AuditLine from "../../components/ui/AuditLine";
-import Modal from "../../components/ui/Modal";
 import "./jobCardPrint.css";
 
 const MOCK_LOGGED_IN_STAFF = "Kasun Perera";
@@ -179,7 +179,7 @@ function JobCardDetailsContent({ initialJob }: { initialJob: JobCard }) {
   });
   const [savedMessage, setSavedMessage] = useState(false);
   const [serviceModal, setServiceModal] = useState<ServiceModalState>(null);
-  const [partPlaceholderOpen, setPartPlaceholderOpen] = useState(false);
+  const [addingPart, setAddingPart] = useState(false);
 
   const { job, isDirty } = state;
   const editable = isJobCardEditable(job);
@@ -225,6 +225,11 @@ function JobCardDetailsContent({ initialJob }: { initialJob: JobCard }) {
       });
     }
     setServiceModal(null);
+  };
+
+  const handleSavePart = (part: JobPart) => {
+    dispatch({ type: "ADD_PART", part });
+    setAddingPart(false);
   };
 
   return (
@@ -291,7 +296,7 @@ function JobCardDetailsContent({ initialJob }: { initialJob: JobCard }) {
           <PartsTable
             parts={job.parts}
             isEditable={editable}
-            onAddPart={() => setPartPlaceholderOpen(true)}
+            onAddPart={() => setAddingPart(true)}
             onRemovePart={(partNo) => dispatch({ type: "REMOVE_PART", partNo })}
           />
         </div>
@@ -320,25 +325,12 @@ function JobCardDetailsContent({ initialJob }: { initialJob: JobCard }) {
         />
       )}
 
-      {partPlaceholderOpen && (
-        <Modal
-          title="Add Part"
-          size="sm"
-          onClose={() => setPartPlaceholderOpen(false)}
-          footer={
-            <button
-              type="button"
-              onClick={() => setPartPlaceholderOpen(false)}
-              className="rounded-lg bg-[#1e3a8a] px-4 py-2 text-sm font-medium text-white hover:bg-[#172e6e]"
-            >
-              Close
-            </button>
-          }
-        >
-          <p className="text-sm text-[#566174]">
-            Add Part modal will be connected in Step 12.
-          </p>
-        </Modal>
+      {addingPart && (
+        <AddPartModal
+          existingParts={job.parts}
+          onClose={() => setAddingPart(false)}
+          onSave={handleSavePart}
+        />
       )}
     </div>
   );
