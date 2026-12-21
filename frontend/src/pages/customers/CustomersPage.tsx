@@ -24,7 +24,6 @@ import type { Customer, CustomerType, Vehicle } from "../../types/operations";
 import { formatDate, formatPhone, fullName } from "../../utils/formatters";
 import Badge, { badgeToneFor } from "../../components/ui/Badge";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
-import Modal from "../../components/ui/Modal";
 import Pagination from "../../components/ui/Pagination";
 import StatCard from "../../components/ui/StatCard";
 import CustomerFormModal from "../../components/operations/CustomerFormModal";
@@ -147,6 +146,15 @@ export default function CustomersPage() {
       text: `${fullName(customer.firstName, customer.lastName)} (${customer.id}) added with ${
         savedVehicles.length
       } ${savedVehicles.length === 1 ? "vehicle" : "vehicles"}.`,
+      customerId: customer.id,
+    });
+  };
+
+  const handleCustomerUpdated = (customer: Customer) => {
+    setEditTarget(null);
+    setVersion((v) => v + 1);
+    setNotice({
+      text: `${fullName(customer.firstName, customer.lastName)} (${customer.id}) details updated.`,
       customerId: customer.id,
     });
   };
@@ -393,32 +401,22 @@ export default function CustomersPage() {
       {/* Add Walk-in Customer Modal (A05.02 / A05.02a) */}
       {addingCustomer && (
         <CustomerFormModal
+          mode="add"
           onClose={() => setAddingCustomer(false)}
           onSaved={handleCustomerSaved}
           onSavedCreateJob={handleSavedCreateJob}
         />
       )}
 
-      {/* Temporary placeholder until Edit Mode is added in Step 5 */}
+      {/* Edit Customer Modal (A05.03 / A05.03a) */}
       {editTarget && (
-        <Modal
-          title="Edit Customer"
-          size="sm"
+        <CustomerFormModal
+          key={editTarget.id}
+          mode="edit"
+          customer={editTarget}
           onClose={() => setEditTarget(null)}
-          footer={
-            <button
-              type="button"
-              onClick={() => setEditTarget(null)}
-              className="rounded-lg bg-[#1e3a8a] px-4 py-2 text-sm font-medium text-white hover:bg-[#172e6e]"
-            >
-              Close
-            </button>
-          }
-        >
-          <p className="text-sm text-[#566174]">
-            Edit Customer mode is added in Step 5.
-          </p>
-        </Modal>
+          onSaved={handleCustomerUpdated}
+        />
       )}
     </div>
   );
