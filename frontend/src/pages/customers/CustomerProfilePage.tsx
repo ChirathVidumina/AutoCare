@@ -19,7 +19,7 @@ import VehicleCard from "../../components/customers/VehicleCard";
 import CustomerFormModal from "../../components/operations/CustomerFormModal";
 import VehicleFormModal from "../../components/operations/VehicleFormModal";
 import AuditLine from "../../components/ui/AuditLine";
-import Modal from "../../components/ui/Modal";
+import CreateJobCardModal from "../../components/operations/CreateJobCardModal";
 import "../job-cards/jobCardPrint.css";
 
 type VehicleModalState =
@@ -158,29 +158,16 @@ export default function CustomerProfilePage() {
         />
       )}
 
-      {/* Temporary placeholder until CreateJobCardModal is rebuilt in Step 9 */}
       {jobCardVehicle !== null && (
-        <Modal
-          title="Create Job Card"
-          size="sm"
-          onClose={() => setJobCardVehicle(null)}
-          footer={
-            <button
-              type="button"
-              onClick={() => setJobCardVehicle(null)}
-              className="rounded-lg bg-[#1e3a8a] px-4 py-2 text-sm font-medium text-white hover:bg-[#172e6e]"
-            >
-              Close
-            </button>
+        <CreateJobCardModal
+          initialCustomerId={customer.id}
+          initialVehicleId={
+            jobCardVehicle !== "any" ? jobCardVehicle.id : undefined
           }
-        >
-          <p className="text-sm text-[#566174]">
-            Pre-filled Create Job Card (customer {customer.id}
-            {jobCardVehicle !== "any" ? `, vehicle ${jobCardVehicle.plateNo}` : ""}) will be
-            connected here in Step 9.
-          </p>
-        </Modal>
+          onClose={() => setJobCardVehicle(null)}
+        />
       )}
+
     </div>
   );
 }

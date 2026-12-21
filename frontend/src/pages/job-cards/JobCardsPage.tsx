@@ -13,7 +13,7 @@ import {
 } from "../../utils/jobCardFilters";
 import JobCardsTable from "../../components/operations/JobCardsTable";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
-import Modal from "../../components/ui/Modal";
+import CreateJobCardModal from "../../components/operations/CreateJobCardModal";
 import StatCard from "../../components/ui/StatCard";
 
 const MOCK_LOGGED_IN_STAFF = "Kasun Perera";
@@ -239,26 +239,7 @@ export default function JobCardsPage() {
       )}
 
       {/* Temporary placeholder until CreateJobCardModal is rebuilt in Step 9 */}
-      {creating && (
-        <Modal
-          title="Create Job Card"
-          size="sm"
-          onClose={() => setCreating(false)}
-          footer={
-            <button
-              type="button"
-              onClick={() => setCreating(false)}
-              className="rounded-lg bg-[#1e3a8a] px-4 py-2 text-sm font-medium text-white hover:bg-[#172e6e]"
-            >
-              Close
-            </button>
-          }
-        >
-          <p className="text-sm text-[#566174]">
-            The 3-step Create Job Card modal is built in Step 9.
-          </p>
-        </Modal>
-      )}
+      {creating && <CreateJobCardModal onClose={() => setCreating(false)} />}
     </div>
   );
 }

@@ -27,6 +27,7 @@ import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import Pagination from "../../components/ui/Pagination";
 import StatCard from "../../components/ui/StatCard";
 import CustomerFormModal from "../../components/operations/CustomerFormModal";
+import CreateJobCardModal from "../../components/operations/CreateJobCardModal";
 
 type TypeFilter = "All" | CustomerType;
 type SortOption = "lastVisit" | "name" | "newest";
@@ -162,11 +163,15 @@ export default function CustomersPage() {
   const handleSavedCreateJob = (customer: Customer, vehicle: Vehicle) => {
     setAddingCustomer(false);
     setVersion((v) => v + 1);
-    setNotice({
-      text: `${fullName(customer.firstName, customer.lastName)} (${vehicle.plateNo}) saved. Job card pre-fill will open here after Step 9.`,
-      customerId: customer.id,
-    });
+    setNewJobPrefill({ customerId: customer.id, vehicleId: vehicle.id });
   };
+
+const [newJobPrefill, setNewJobPrefill] = useState<{
+    customerId: string;
+    vehicleId: string;
+  } | null>(null);
+
+  
 
   return (
     <div className="min-h-full bg-[#f5f7fb] p-6 sm:p-8">
@@ -418,6 +423,14 @@ export default function CustomersPage() {
           onSaved={handleCustomerUpdated}
         />
       )}
+{newJobPrefill && (
+        <CreateJobCardModal
+          initialCustomerId={newJobPrefill.customerId}
+          initialVehicleId={newJobPrefill.vehicleId}
+          onClose={() => setNewJobPrefill(null)}
+        />
+      )}
+
     </div>
   );
 }
