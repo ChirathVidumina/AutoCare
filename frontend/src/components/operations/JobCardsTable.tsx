@@ -1,246 +1,264 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  jobCards,
-  getJobCardTotals,
-  type JobCardStatus,
-  type Priority,
-} from "../../mocks/jobCardsData";
-import { Download, Search } from "lucide-react";
+import { Search } from "lucide-react";
+import { JOB_CARDS_PAGE_SIZE } from "../../constants/operations";
+import { getCustomerById, getVehicleById } from "../../mocks/customersData";
+import { getJobCardTotals } from "../../mocks/jobCardsData";
+import type { JobCard, Priority } from "../../types/operations";
+import { formatDate, formatLKR, fullName } from "../../utils/formatters";
+import type { JobCardFilterState, JobCardTab } from "../../utils/jobCardFilters";
+import Badge, { badgeToneFor } from "../ui/Badge";
+import Pagination from "../ui/Pagination";
+import RowActionsMenu from "./RowActionsMenu";
 
-// wraps a value in quotes for CSV, so commas and quotes inside it don't break the columns
-const csvCell = (value: string | number) => `"${String(value).replace(/"/g, '""')}"`;
+export interface JobCardsTableProps {
+  allJobs: JobCard[];
+  filteredJobs: JobCard[];
+  filters: JobCardFilterState;
+  mechanics: string[];
+  onTabChange: (tab: JobCardTab) => void;
+  onSearchChange: (value: string) => void;
+  onPriorityChange: (value: "All" | Priority) => void;
+  onMechanicChange: (value: string) => void;
+  onDateFromChange: (value: string) => void;
+  onDateToChange: (value: string) => void;
+  onClearFilters: () => void;
+  onPageChange: (page: number) => void;
+  onRequestCancel: (job: JobCard) => void;
+}
 
-type Tab = "All" | JobCardStatus;
-const tabs: Tab[] = ["All", "Open", "In Progress", "Completed", "Invoiced"];
+const TABS: { value: JobCardTab; label: string }[] = [
+  { value: "All", label: "All" },
+  { value: "Open", label: "Open" },
+  { value: "In progress", label: "In Progress" },
+  { value: "Completed", label: "Completed" },
+  { value: "Invoiced", label: "Invoiced" },
+  { value: "Cancelled", label: "Cancelled" },
+];
 
-const statusStyles: Record<JobCardStatus, string> = {
-  Open: "bg-blue-100 text-blue-800",
-  "In Progress": "bg-amber-100 text-amber-800",
-  Completed: "bg-green-100 text-green-800",
-  Invoiced: "bg-slate-200 text-slate-700",
-};
-
-const priorityStyles: Record<Priority, string> = {
-  High: "rounded-full bg-red-100 px-3 py-1 text-xs font-semibold text-red-700",
-  Normal: "text-slate-600",
-  Low: "text-slate-400",
-};
-
-export default function JobCardsTable() {
-  const [activeTab, setActiveTab] = useState<Tab>("All");
-
-    const [search, setSearch] = useState("");
-  const [priority, setPriority] = useState<"All" | Priority>("All");
-  const [mechanic, setMechanic] = useState("All");
-
-  // unique mechanic names for the dropdown, A–Z
-  const mechanics = [...new Set(jobCards.map((j) => j.mechanic))].sort();
-
-  const hasFilters = search !== "" || priority !== "All" || mechanic !== "All";
-
-  const clearFilters = () => {
-    setSearch("");
-    setPriority("All");
-    setMechanic("All");
-  };
-
-  const countFor = (tab: Tab) =>
+export default function JobCardsTable({
+  allJobs,
+  filteredJobs,
+  filters,
+  mechanics,
+  onTabChange,
+  onSearchChange,
+  onPriorityChange,
+  onMechanicChange,
+  onDateFromChange,
+  onDateToChange,
+  onClearFilters,
+  onPageChange,
+  onRequestCancel,
+}: JobCardsTableProps) {
+  const countFor = (tab: JobCardTab) =>
     tab === "All"
-      ? jobCards.length
-      : jobCards.filter((j) => j.status === tab).length;
+      ? allJobs.length
+      : allJobs.filter((j) => j.status === tab).length;
 
-    const query = search.trim().toLowerCase();
+  const hasActiveFilters =
+    filters.search !== "" ||
+    filters.priority !== "All" ||
+    filters.mechanic !== "All" ||
+    filters.dateFrom !== "" ||
+    filters.dateTo !== "";
 
-  const visible = jobCards.filter((j) => {
-    const matchesTab = activeTab === "All" || j.status === activeTab;
-    const matchesPriority = priority === "All" || j.priority === priority;
-    const matchesMechanic = mechanic === "All" || j.mechanic === mechanic;
-    const matchesSearch =
-      query === "" ||
-      j.id.toLowerCase().includes(query) ||
-      j.customer.toLowerCase().includes(query) ||
-      j.vehicle.toLowerCase().includes(query) ||
-      j.plateNo.toLowerCase().includes(query);
-
-    return matchesTab && matchesPriority && matchesMechanic && matchesSearch;
-  });
-
-  // downloads the rows you can currently see (tabs, search and filters applied)
-  const exportCsv = () => {
-    const header = ["Job Card", "Customer", "Phone", "Vehicle", "Plate", "Services", "Lead Mechanic", "Priority", "Status", "Created", "Total (LKR)"];
-    const rows = visible.map((j) => [
-      j.id,
-      j.customer,
-      j.customerInfo.phone,
-      j.vehicle,
-      j.plateNo,
-      j.services.length,
-      j.mechanic,
-      j.priority,
-      j.status,
-      j.createdAt,
-      getJobCardTotals(j).grandTotal,
-    ]);
-    const csv = [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n");
-
-    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `job-cards-${new Date().toLocaleDateString("en-CA")}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
-  };
+  const totalPages = Math.max(1, Math.ceil(filteredJobs.length / JOB_CARDS_PAGE_SIZE));
+  const currentPage = Math.min(filters.page, totalPages);
+  const startIndex = (currentPage - 1) * JOB_CARDS_PAGE_SIZE;
+  const pageRows = filteredJobs.slice(startIndex, startIndex + JOB_CARDS_PAGE_SIZE);
 
   return (
-    <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      {/* Status tabs */}
+    <section className="mt-6">
+      {/* Status Tabs */}
       <div className="flex flex-wrap gap-6 border-b border-slate-200">
-        {tabs.map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            onClick={() => setActiveTab(tab)}
-            className={`-mb-px border-b-2 px-1 pb-3 text-sm font-medium ${
-              activeTab === tab
-                ? "border-blue-900 text-blue-900"
-                : "border-transparent text-slate-500 hover:text-slate-800"
-            }`}
-          >
-            {tab} ({countFor(tab)})
-          </button>
-        ))}
+        {TABS.map(({ value, label }) => {
+          const active = filters.tab === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              onClick={() => onTabChange(value)}
+              className={`-mb-px border-b-2 px-1 pb-3 text-sm font-medium transition-colors ${
+                active
+                  ? "border-[#1e3a8a] text-[#1e3a8a]"
+                  : "border-transparent text-[#566174] hover:text-[#111827]"
+              }`}
+            >
+              {label} ({countFor(value)})
+            </button>
+          );
+        })}
       </div>
 
-            {/* Search and filters */}
+      {/* Filters */}
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        <div className="relative w-full sm:w-80">
+        <div className="relative min-w-[260px] flex-1">
           <Search
             size={16}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
           />
           <input
             type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search job ID, customer, vehicle or plate"
-            className="w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            value={filters.search}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder="Search by job no, customer, phone or plate"
+            aria-label="Search job cards"
+            className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm text-[#111827] outline-none placeholder:text-slate-400 focus:border-[#1e3a8a] focus:ring-2 focus:ring-blue-100"
           />
         </div>
 
-        <label className="flex items-center gap-2 text-sm text-slate-600">
-          Priority
-          <select
-            value={priority}
-            onChange={(e) => setPriority(e.target.value as "All" | Priority)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            <option>All</option>
-            <option>High</option>
-            <option>Normal</option>
-            <option>Low</option>
-          </select>
-        </label>
+        <select
+          aria-label="Filter by priority"
+          value={filters.priority}
+          onChange={(e) => onPriorityChange(e.target.value as "All" | Priority)}
+          className="rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#111827] outline-none focus:border-[#1e3a8a]"
+        >
+          <option value="All">Priority: All</option>
+          <option value="High">High</option>
+          <option value="Normal">Normal</option>
+          <option value="Low">Low</option>
+        </select>
 
-        <label className="flex items-center gap-2 text-sm text-slate-600">
-          Mechanic
-          <select
-            value={mechanic}
-            onChange={(e) => setMechanic(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-          >
-            <option>All</option>
-            {mechanics.map((m) => (
-              <option key={m}>{m}</option>
-            ))}
-          </select>
-        </label>
+        <select
+          aria-label="Filter by mechanic"
+          value={filters.mechanic}
+          onChange={(e) => onMechanicChange(e.target.value)}
+          className="rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#111827] outline-none focus:border-[#1e3a8a]"
+        >
+          <option value="All">Mechanic: All</option>
+          <option value="Unassigned">Unassigned</option>
+          {mechanics.map((m) => (
+            <option key={m} value={m}>
+              {m}
+            </option>
+          ))}
+        </select>
 
-        {hasFilters && (
+        <div className="flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-[#566174]">
+          <input
+            type="date"
+            aria-label="From date"
+            value={filters.dateFrom}
+            onChange={(e) => onDateFromChange(e.target.value)}
+            className="bg-transparent text-xs text-[#111827] outline-none"
+          />
+          <span className="text-slate-400">–</span>
+          <input
+            type="date"
+            aria-label="To date"
+            value={filters.dateTo}
+            onChange={(e) => onDateToChange(e.target.value)}
+            className="bg-transparent text-xs text-[#111827] outline-none"
+          />
+        </div>
+
+        {hasActiveFilters && (
           <button
             type="button"
-            onClick={clearFilters}
-            className="text-sm font-medium text-blue-600 hover:underline"
+            onClick={onClearFilters}
+            className="text-sm font-medium text-[#1d4ed8] hover:underline"
           >
             Clear filters
           </button>
         )}
-
-        <button
-          type="button"
-          onClick={exportCsv}
-          disabled={visible.length === 0}
-          className="ml-auto inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:text-slate-400"
-        >
-          <Download size={16} /> Export
-        </button>
       </div>
 
       {/* Table */}
-      <div className="mt-4 overflow-x-auto">
-        <table className="w-full min-w-[980px] text-left text-sm">
-          <thead>
-            <tr className="bg-slate-100 text-slate-700">
-              <th className="px-4 py-3 font-semibold">Job Card</th>
-              <th className="px-4 py-3 font-semibold">Customer</th>
-              <th className="px-4 py-3 font-semibold">Vehicle</th>
-              <th className="px-4 py-3 font-semibold">Services</th>
-              <th className="px-4 py-3 font-semibold">Lead Mechanic</th>
-              <th className="px-4 py-3 font-semibold">Priority</th>
-              <th className="px-4 py-3 font-semibold">Status</th>
-              <th className="px-4 py-3 font-semibold">Created</th>
-              <th className="px-4 py-3 text-right font-semibold">Total</th>
-              <th className="px-4 py-3 font-semibold">Action</th>
+      <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-xs">
+        <table className="w-full min-w-[1040px] text-left text-sm">
+          <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-[#566174]">
+            <tr>
+              <th className="px-4 py-3.5">Job No</th>
+              <th className="px-4 py-3.5">Customer</th>
+              <th className="px-4 py-3.5">Vehicle</th>
+              <th className="px-4 py-3.5">Services</th>
+              <th className="px-4 py-3.5">Mechanic</th>
+              <th className="px-4 py-3.5">Priority</th>
+              <th className="px-4 py-3.5">Status</th>
+              <th className="px-4 py-3.5">Created</th>
+              <th className="px-4 py-3.5 text-right">Total</th>
+              <th className="px-4 py-3.5 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody>
-            {visible.map((job) => (
-              <tr key={job.id} className="border-t border-slate-200 hover:bg-slate-50">
-                <td className="px-4 py-3 font-semibold text-blue-700">{job.id}</td>
-                <td className="px-4 py-3">{job.customer}</td>
-                <td className="px-4 py-3">
-                  {job.vehicle}
-                  <div className="text-xs text-slate-500">{job.plateNo}</div>
-                </td>
-                <td className="px-4 py-3">
-                     {job.services.length} {job.services.length === 1 ? "service" : "services"}
-                </td>
-                <td
-                  className={`px-4 py-3 ${
-                    job.mechanic === "Unassigned" ? "italic text-slate-400" : ""
-                  }`}
-                >
-                  {job.mechanic}
-                </td>
-                <td className="px-4 py-3">
-                  <span className={priorityStyles[job.priority]}>{job.priority}</span>
-                </td>
-                <td className="px-4 py-3">
-                  <span
-                    className={`rounded-full px-3 py-1 text-xs font-semibold ${statusStyles[job.status]}`}
-                  >
-                    {job.status}
-                  </span>
-                </td>
-                <td className="px-4 py-3">{job.createdAt}</td>
-                <td className="px-4 py-3 text-right">
-                Rs {getJobCardTotals(job).grandTotal.toLocaleString()}
-                </td>
-                <td className="px-4 py-3">
-                  <Link
-                    to={`/job-cards/${job.id}`}
-                    className="font-medium text-blue-600 hover:underline"
-                  >
-                    View
-                  </Link>
-                </td>
-              </tr>
-            ))}
+          <tbody className="divide-y divide-slate-200 text-[#111827]">
+            {pageRows.map((job) => {
+              const customer = getCustomerById(job.customerId);
+              const vehicle = getVehicleById(job.vehicleId);
+              const customerName = customer
+                ? fullName(customer.firstName, customer.lastName)
+                : job.customerId;
+              const taskCount = job.tasks.length;
+              const mechanicName = job.leadMechanic?.trim() || "Unassigned";
+              const { grandTotal } = getJobCardTotals(job);
 
-            {visible.length === 0 && (
+              return (
+                <tr key={job.id} className="transition-colors hover:bg-slate-50/70">
+                  <td className="whitespace-nowrap px-4 py-3.5">
+                    <Link
+                      to={`/job-cards/${job.id}`}
+                      className="font-semibold text-[#1d4ed8] hover:underline"
+                    >
+                      {job.id}
+                    </Link>
+                  </td>
+                  <td className="px-4 py-3.5 font-medium">{customerName}</td>
+                  <td className="px-4 py-3.5">
+                    <p className="font-semibold text-[#111827]">
+                      {vehicle?.plateNo ?? job.vehicleId}
+                    </p>
+                    {vehicle && (
+                      <p className="text-xs text-[#566174]">
+                        {vehicle.make} {vehicle.model}
+                      </p>
+                    )}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3.5 text-[#566174]">
+                    {taskCount} {taskCount === 1 ? "service" : "services"}
+                  </td>
+                  <td
+                    className={`whitespace-nowrap px-4 py-3.5 ${
+                      mechanicName === "Unassigned"
+                        ? "italic text-slate-400"
+                        : "text-[#111827]"
+                    }`}
+                  >
+                    {mechanicName}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3.5">
+                    <Badge tone={badgeToneFor(job.priority)} dot>
+                      {job.priority}
+                    </Badge>
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3.5">
+                    <Badge tone={badgeToneFor(job.status)} dot>
+                      {job.status}
+                    </Badge>
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3.5 text-[#566174]">
+                    {formatDate(job.audit.createdAt)}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3.5 text-right font-semibold">
+                    {formatLKR(grandTotal)}
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3.5 text-right">
+                    <div className="inline-flex items-center gap-2">
+                      <Link
+                        to={`/job-cards/${job.id}`}
+                        className="text-sm font-medium text-[#1d4ed8] hover:underline"
+                      >
+                        View
+                      </Link>
+                      <RowActionsMenu job={job} onRequestCancel={onRequestCancel} />
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+
+            {pageRows.length === 0 && (
               <tr>
-                <td colSpan={10} className="px-4 py-10 text-center text-slate-500">
+                <td colSpan={10} className="px-4 py-12 text-center text-sm text-[#566174]">
                   No job cards found.
                 </td>
               </tr>
@@ -249,9 +267,14 @@ export default function JobCardsTable() {
         </table>
       </div>
 
-      <p className="mt-4 text-sm text-slate-500">
-        Showing {visible.length} of {jobCards.length} job cards
-      </p>
+      {/* Pagination */}
+      <Pagination
+        page={currentPage}
+        pageSize={JOB_CARDS_PAGE_SIZE}
+        total={filteredJobs.length}
+        itemLabel="job cards"
+        onPageChange={onPageChange}
+      />
     </section>
   );
 }
