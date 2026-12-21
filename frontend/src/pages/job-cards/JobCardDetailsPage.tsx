@@ -16,6 +16,7 @@ import LeadMechanicCard from "../../components/job-cards/LeadMechanicCard";
 import PartsTable from "../../components/job-cards/PartsTable";
 import TasksTable from "../../components/job-cards/TasksTable";
 import VehicleCard from "../../components/job-cards/VehicleCard";
+import AddServiceModal from "../../components/operations/AddServiceModal";
 import InspectionPhotos from "../../components/operations/InspectionPhotos";
 import AuditLine from "../../components/ui/AuditLine";
 import Modal from "../../components/ui/Modal";
@@ -40,8 +41,21 @@ type DetailAction =
   | { type: "COMPLETE" }
   | { type: "SAVE" };
 
+type ServiceModalState =
+  | { mode: "add" }
+  | { mode: "edit"; task: JobTask }
+  | null;
+
 function nowIso(): string {
   return new Date().toISOString().slice(0, 19);
+}
+
+function nextTaskId(tasks: JobTask[]): string {
+  const highest = Math.max(
+    0,
+    ...tasks.map((t) => Number(t.id.replace("T-", "")) || 0)
+  );
+  return `T-${highest + 1}`;
 }
 
 function detailReducer(state: DetailState, action: DetailAction): DetailState {
@@ -61,11 +75,16 @@ function detailReducer(state: DetailState, action: DetailAction): DetailState {
         },
         isDirty: true,
       };
-    case "ADD_TASK":
+    case "ADD_TASK": {
+      const nextStatus =
+        job.status === "Open" && action.task.status !== "Pending"
+          ? "In progress"
+          : job.status;
       return {
-        job: { ...job, tasks: [...job.tasks, action.task] },
+        job: { ...job, tasks: [...job.tasks, action.task], status: nextStatus },
         isDirty: true,
       };
+    }
     case "UPDATE_TASK": {
       const tasks = job.tasks.map((t) => (t.id === action.task.id ? action.task : t));
       const nextStatus =
@@ -159,7 +178,8 @@ function JobCardDetailsContent({ initialJob }: { initialJob: JobCard }) {
     isDirty: false,
   });
   const [savedMessage, setSavedMessage] = useState(false);
-  const [modalNotice, setModalNotice] = useState<string | null>(null);
+  const [serviceModal, setServiceModal] = useState<ServiceModalState>(null);
+  const [partPlaceholderOpen, setPartPlaceholderOpen] = useState(false);
 
   const { job, isDirty } = state;
   const editable = isJobCardEditable(job);
@@ -193,6 +213,18 @@ function JobCardDetailsContent({ initialJob }: { initialJob: JobCard }) {
             : task.actualHours,
       },
     });
+  };
+
+  const handleSaveService = (draft: Omit<JobTask, "id"> & { id?: string }) => {
+    if (serviceModal?.mode === "edit" && draft.id) {
+      dispatch({ type: "UPDATE_TASK", task: { ...draft, id: draft.id } });
+    } else {
+      dispatch({
+        type: "ADD_TASK",
+        task: { ...draft, id: nextTaskId(job.tasks) },
+      });
+    }
+    setServiceModal(null);
   };
 
   return (
@@ -251,17 +283,15 @@ function JobCardDetailsContent({ initialJob }: { initialJob: JobCard }) {
           <TasksTable
             tasks={job.tasks}
             isEditable={editable}
-            onAddService={() => setModalNotice("Add Service modal will be connected in Step 11.")}
-            onEditTask={(t) =>
-              setModalNotice(`Edit Service modal for "${t.name}" will be connected in Step 11.`)
-            }
+            onAddService={() => setServiceModal({ mode: "add" })}
+            onEditTask={(task) => setServiceModal({ mode: "edit", task })}
             onRemoveTask={(taskId) => dispatch({ type: "REMOVE_TASK", taskId })}
             onStatusChange={handleTaskStatusChange}
           />
           <PartsTable
             parts={job.parts}
             isEditable={editable}
-            onAddPart={() => setModalNotice("Add Part modal will be connected in Step 12.")}
+            onAddPart={() => setPartPlaceholderOpen(true)}
             onRemovePart={(partNo) => dispatch({ type: "REMOVE_PART", partNo })}
           />
         </div>
@@ -279,22 +309,35 @@ function JobCardDetailsContent({ initialJob }: { initialJob: JobCard }) {
       <InspectionPhotos readOnly={!editable} />
       <AuditLine audit={job.audit} includeTime className="mt-6" />
 
-      {modalNotice && (
+      {serviceModal && (
+        <AddServiceModal
+          key={serviceModal.mode === "edit" ? serviceModal.task.id : "add-service"}
+          mode={serviceModal.mode}
+          initialTask={serviceModal.mode === "edit" ? serviceModal.task : undefined}
+          defaultMechanic={job.leadMechanic}
+          onClose={() => setServiceModal(null)}
+          onSave={handleSaveService}
+        />
+      )}
+
+      {partPlaceholderOpen && (
         <Modal
-          title="Coming in next step"
+          title="Add Part"
           size="sm"
-          onClose={() => setModalNotice(null)}
+          onClose={() => setPartPlaceholderOpen(false)}
           footer={
             <button
               type="button"
-              onClick={() => setModalNotice(null)}
+              onClick={() => setPartPlaceholderOpen(false)}
               className="rounded-lg bg-[#1e3a8a] px-4 py-2 text-sm font-medium text-white hover:bg-[#172e6e]"
             >
               Close
             </button>
           }
         >
-          <p className="text-sm text-[#566174]">{modalNotice}</p>
+          <p className="text-sm text-[#566174]">
+            Add Part modal will be connected in Step 12.
+          </p>
         </Modal>
       )}
     </div>

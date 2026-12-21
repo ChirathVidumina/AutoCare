@@ -1,272 +1,440 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { Plus, Trash2, X } from "lucide-react";
+import { useMemo, useState, type FormEvent } from "react";
+import { Sparkles } from "lucide-react";
+import { jobCards } from "../../mocks/jobCardsData";
+import { mechanicsList } from "../../mocks/mechanics";
 import {
-  partsCatalogue,
-  serviceTypes,
-  type PartItem,
-  type ServiceItem,
-  type ServiceStatus,
-} from "../../mocks/jobCardsData";
+  getCatalogueServiceById,
+  minutesToHours,
+  serviceCatalogue,
+} from "../../mocks/serviceCatalogue";
+import type { JobTask, TaskStatus } from "../../types/operations";
+import { formatLKR } from "../../utils/formatters";
+import FormField from "../ui/FormField";
+import Modal from "../ui/Modal";
+import SegmentedControl from "../ui/SegmentedControl";
 
-type PartRow = { partNo: string; qty: number };
-
-type Props = {
-  jobId: string;
-  vehicle: string;
-  mechanics: string[];
-  initial?: ServiceItem; // when given, the pop-up edits this service instead of adding a new one
+export interface AddServiceModalProps {
+  mode: "add" | "edit";
+  initialTask?: JobTask;
+  defaultMechanic?: string;
   onClose: () => void;
-  onAdd: (service: ServiceItem, parts: PartItem[]) => void;
-};
+  onSave: (task: Omit<JobTask, "id"> & { id?: string }) => void;
+}
 
-const inputClass =
-  "mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100";
-const labelClass = "text-sm font-medium text-slate-700";
-const sectionTitle = "text-xs font-semibold uppercase tracking-wider text-blue-700";
+type SourceMode = "catalogue" | "custom";
 
-export default function AddServiceModal({ jobId, vehicle, mechanics, initial, onClose, onAdd }: Props) {
-  const isEditing = initial !== undefined;
-  const [description, setDescription] = useState(initial?.description ?? "");
-  const [type, setType] = useState(initial?.type ?? "");
-  const [status, setStatus] = useState<ServiceStatus>(initial?.status ?? "Pending");
-  const [estHours, setEstHours] = useState(initial ? String(initial.estHours) : "");
-  const [actualHours, setActualHours] = useState(initial ? String(initial.actualHours) : "");
-  const [labourCost, setLabourCost] = useState(initial ? String(initial.labourCost) : "");
-  const [mechanic, setMechanic] = useState(initial?.mechanic ?? "Unassigned");
-  const [partRows, setPartRows] = useState<PartRow[]>([{ partNo: "", qty: 1 }]);
-  const [errors, setErrors] = useState<string[]>([]);
+const SOURCE_OPTIONS: readonly { value: SourceMode; label: string }[] = [
+  { value: "catalogue", label: "From catalogue" },
+  { value: "custom", label: "Custom task" },
+];
 
-  // close the pop-up with the Escape key
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
+const STATUS_OPTIONS: readonly TaskStatus[] = ["Pending", "In progress", "Completed"];
 
-  const updateRow = (index: number, changes: Partial<PartRow>) =>
-    setPartRows(partRows.map((row, i) => (i === index ? { ...row, ...changes } : row)));
+const baseInput =
+  "w-full rounded-lg border bg-[#f5f7fb] px-3.5 py-2.5 text-sm text-[#111827] outline-none placeholder:text-slate-400 focus:bg-white focus:ring-2";
 
-  const addRow = () => setPartRows([...partRows, { partNo: "", qty: 1 }]);
+function inputBorder(hasError?: boolean) {
+  return hasError
+    ? "border-red-500 bg-red-50/30 focus:border-red-500 focus:ring-red-100"
+    : "border-slate-300 focus:border-[#1e3a8a] focus:ring-blue-100";
+}
 
-  const removeRow = (index: number) => setPartRows(partRows.filter((_, i) => i !== index));
+interface ServiceErrors {
+  serviceId?: string;
+  name?: string;
+  estHours?: string;
+  actualHours?: string;
+  labourCost?: string;
+}
 
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault(); // stop the browser from reloading the page
+function getSuggestedMechanic(): { name: string; activeCount: number } | null {
+  if (mechanicsList.length === 0) return null;
 
-    const chosenRows = partRows.filter((row) => row.partNo !== "");
-    const problems: string[] = [];
-    if (description.trim() === "") problems.push("Enter the service name.");
-    if (type === "") problems.push("Choose a service type.");
-    if (Number(labourCost) <= 0) problems.push("Enter the labour cost.");
-    if (Number(estHours) < 0 || Number(actualHours) < 0) problems.push("Hours cannot be negative.");
-    if (status === "Completed" && Number(actualHours) <= 0)
-      problems.push("Enter the actual hours for a completed service.");
-    if (chosenRows.some((row) => row.qty < 1)) problems.push("Each part needs a quantity of at least 1.");
+  const activeJobs = jobCards.filter(
+    (j) => j.status === "Open" || j.status === "In progress"
+  );
 
-    if (problems.length > 0) {
-      setErrors(problems);
-      return;
+  const counts = mechanicsList.map((m) => {
+    const activeTasks = activeJobs.reduce(
+      (sum, j) =>
+        sum +
+        j.tasks.filter((t) => t.mechanic === m.name && t.status !== "Completed")
+          .length,
+      0
+    );
+    return { name: m.name, activeCount: activeTasks };
+  });
+
+  counts.sort((a, b) => a.activeCount - b.activeCount);
+  return counts[0];
+}
+
+export default function AddServiceModal({
+  mode,
+  initialTask,
+  defaultMechanic,
+  onClose,
+  onSave,
+}: AddServiceModalProps) {
+  const isEdit = mode === "edit" && initialTask !== undefined;
+
+  const [sourceMode, setSourceMode] = useState<SourceMode>(() => {
+    if (isEdit) return initialTask.serviceId ? "catalogue" : "custom";
+    return "catalogue";
+  });
+  const [serviceId, setServiceId] = useState<string>(
+    () => (isEdit ? initialTask.serviceId ?? "" : "")
+  );
+  const [name, setName] = useState<string>(() => (isEdit ? initialTask.name : ""));
+  const [mechanic, setMechanic] = useState<string>(() =>
+    isEdit ? initialTask.mechanic ?? "" : defaultMechanic ?? ""
+  );
+  const [estHours, setEstHours] = useState<string>(() =>
+    isEdit ? String(initialTask.estHours) : ""
+  );
+  const [actualHours, setActualHours] = useState<string>(() =>
+    isEdit && initialTask.actualHours !== undefined
+      ? String(initialTask.actualHours)
+      : ""
+  );
+  const [labourCost, setLabourCost] = useState<string>(() =>
+    isEdit ? String(initialTask.labourCost) : ""
+  );
+  const [status, setStatus] = useState<TaskStatus>(() =>
+    isEdit ? initialTask.status : "Pending"
+  );
+  const [errors, setErrors] = useState<ServiceErrors>({});
+  const [submitted, setSubmitted] = useState(false);
+
+  const suggested = useMemo(() => getSuggestedMechanic(), []);
+
+  const validate = (next: {
+    sourceMode: SourceMode;
+    serviceId: string;
+    name: string;
+    estHours: string;
+    actualHours: string;
+    labourCost: string;
+  }): ServiceErrors => {
+    const nextErrors: ServiceErrors = {};
+
+    if (next.sourceMode === "catalogue") {
+      if (!next.serviceId) {
+        nextErrors.serviceId = "Select a service from the catalogue.";
+      }
+    } else if (!next.name.trim()) {
+      nextErrors.name = "Service name is required.";
     }
 
-    const parts: PartItem[] = chosenRows.flatMap((row) => {
-      const item = partsCatalogue.find((p) => p.partNo === row.partNo);
-      return item ? [{ ...item, qty: row.qty }] : [];
-    });
+    const estNum = Number(next.estHours);
+    if (!next.estHours.trim() || Number.isNaN(estNum) || estNum <= 0) {
+      nextErrors.estHours = "Enter estimated hours greater than 0.";
+    }
 
-    onAdd(
-      {
-        id: initial?.id ?? crypto.randomUUID(),
-        description: description.trim(),
-        type,
-        mechanic,
-        status,
-        estHours: Number(estHours) || 0,
-        actualHours: Number(actualHours) || 0,
-        labourCost: Number(labourCost),
-      },
-      isEditing ? [] : parts
+    if (next.actualHours.trim()) {
+      const actualNum = Number(next.actualHours);
+      if (Number.isNaN(actualNum) || actualNum < 0) {
+        nextErrors.actualHours = "Enter a valid non-negative number.";
+      }
+    }
+
+    const costNum = Number(next.labourCost);
+    if (!next.labourCost.trim() || Number.isNaN(costNum) || costNum < 0) {
+      nextErrors.labourCost = "Enter a valid labour cost in LKR.";
+    }
+
+    return nextErrors;
+  };
+
+  const revalidate = (overrides?: Partial<{
+    sourceMode: SourceMode;
+    serviceId: string;
+    name: string;
+    estHours: string;
+    actualHours: string;
+    labourCost: string;
+  }>) => {
+    if (!submitted) return;
+    setErrors(
+      validate({
+        sourceMode,
+        serviceId,
+        name,
+        estHours,
+        actualHours,
+        labourCost,
+        ...overrides,
+      })
     );
   };
 
+  const handleSourceChange = (nextMode: SourceMode) => {
+    setSourceMode(nextMode);
+    if (nextMode === "custom") {
+      setServiceId("");
+      revalidate({ sourceMode: nextMode, serviceId: "" });
+    } else {
+      revalidate({ sourceMode: nextMode });
+    }
+  };
+
+  const handleCataloguePick = (pickedId: string) => {
+    setServiceId(pickedId);
+    const svc = getCatalogueServiceById(pickedId);
+    if (svc) {
+      const nextEst = String(minutesToHours(svc.durationMin));
+      const nextCost = String(svc.labourCost);
+      setName(svc.name);
+      setEstHours(nextEst);
+      setLabourCost(nextCost);
+      revalidate({
+        serviceId: pickedId,
+        name: svc.name,
+        estHours: nextEst,
+        labourCost: nextCost,
+      });
+    } else {
+      revalidate({ serviceId: pickedId });
+    }
+  };
+
+  const commitSave = () => {
+    const nextErrors = validate({
+      sourceMode,
+      serviceId,
+      name,
+      estHours,
+      actualHours,
+      labourCost,
+    });
+    setSubmitted(true);
+    setErrors(nextErrors);
+
+    if (Object.keys(nextErrors).length > 0) return;
+
+    const resolvedName =
+      sourceMode === "catalogue"
+        ? getCatalogueServiceById(serviceId)?.name ?? name.trim()
+        : name.trim();
+
+    onSave({
+      id: isEdit ? initialTask.id : undefined,
+      serviceId: sourceMode === "catalogue" ? serviceId : undefined,
+      name: resolvedName,
+      mechanic: mechanic.trim() || undefined,
+      estHours: Number(estHours),
+      actualHours: actualHours.trim() ? Number(actualHours) : undefined,
+      labourCost: Number(labourCost),
+      status,
+    });
+  };
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    commitSave();
+  };
+
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-      onClick={onClose}
-    >
-      <form
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="add-service-title"
-        onSubmit={handleSubmit}
-        onClick={(e) => e.stopPropagation()}
-        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-xl"
-      >
-        {/* Header */}
-        <div className="flex items-start justify-between border-b border-slate-200 px-6 py-4">
-          <div>
-            <h2 id="add-service-title" className="text-xl font-bold text-slate-900">
-              {isEditing ? "Edit Service" : "Add New Service"}
-            </h2>
-            <p className="text-xs text-slate-500">
-              Job Card #{jobId} · {vehicle}
-            </p>
-          </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="text-slate-500 hover:text-slate-900">
-            <X size={20} />
-          </button>
-        </div>
-
-        {errors.length > 0 && (
-          <ul className="mx-6 mt-4 list-inside list-disc rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
-            {errors.map((err) => (
-              <li key={err}>{err}</li>
-            ))}
-          </ul>
-        )}
-
-        {/* Service details */}
-        <div className="space-y-4 border-b border-slate-200 px-6 py-5">
-          <p className={sectionTitle}>Service details</p>
-          <div>
-            <label htmlFor="svc-desc" className={labelClass}>Service name / description *</label>
-            <input
-              id="svc-desc"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="e.g. Front Brake Pad Replacement"
-              className={inputClass}
-            />
-          </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label htmlFor="svc-type" className={labelClass}>Service type *</label>
-              <select id="svc-type" value={type} onChange={(e) => setType(e.target.value)} className={inputClass}>
-                <option value="">Select type...</option>
-                {serviceTypes.map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="svc-status" className={labelClass}>Service status</label>
-              <select
-                id="svc-status"
-                value={status}
-                onChange={(e) => setStatus(e.target.value as ServiceStatus)}
-                className={inputClass}
-              >
-                <option>Pending</option>
-                <option>In Progress</option>
-                <option>Completed</option>
-              </select>
-            </div>
-          </div>
-        </div>
-
-        {/* Labour and assignment */}
-        <div className="space-y-4 border-b border-slate-200 px-6 py-5">
-          <p className={sectionTitle}>Labour &amp; assignment</p>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div>
-              <label htmlFor="svc-est" className={labelClass}>Estimated hours</label>
-              <input id="svc-est" type="number" min="0" step="0.1" value={estHours}
-                onChange={(e) => setEstHours(e.target.value)} placeholder="0.0" className={inputClass} />
-            </div>
-            <div>
-              <label htmlFor="svc-actual" className={labelClass}>Actual hours</label>
-              <input id="svc-actual" type="number" min="0" step="0.1" value={actualHours}
-                onChange={(e) => setActualHours(e.target.value)} placeholder="0.0" className={inputClass} />
-            </div>
-            <div>
-              <label htmlFor="svc-cost" className={labelClass}>Labour cost (Rs) *</label>
-              <input id="svc-cost" type="number" min="0" step="100" value={labourCost}
-                onChange={(e) => setLabourCost(e.target.value)} placeholder="0" className={inputClass} />
-            </div>
-          </div>
-          <div>
-            <label htmlFor="svc-mech" className={labelClass}>Mechanic assigned</label>
-            <select id="svc-mech" value={mechanic} onChange={(e) => setMechanic(e.target.value)} className={inputClass}>
-              <option>Unassigned</option>
-              {mechanics.map((m) => (
-                <option key={m}>{m}</option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        {/* Parts required (only when adding; parts are edited in the parts table) */}
-        {!isEditing && (
-        <div className="space-y-3 px-6 py-5">
-          <p className={sectionTitle}>Parts required</p>
-          <div className="rounded-xl bg-slate-100 p-4">
-            <div className="grid grid-cols-[1fr_90px_32px] gap-3 text-xs font-semibold text-slate-600">
-              <span>Part</span>
-              <span>Quantity</span>
-              <span />
-            </div>
-            {partRows.map((row, index) => (
-              <div key={index} className="mt-2 grid grid-cols-[1fr_90px_32px] items-center gap-3">
-                <select
-                  aria-label={`Part ${index + 1}`}
-                  value={row.partNo}
-                  onChange={(e) => updateRow(index, { partNo: e.target.value })}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                >
-                  <option value="">Select part...</option>
-                  {partsCatalogue.map((p) => (
-                    <option key={p.partNo} value={p.partNo}>
-                      {p.name} — Rs {p.unitPrice.toLocaleString()}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  aria-label={`Quantity for part ${index + 1}`}
-                  type="number"
-                  min="1"
-                  value={row.qty}
-                  onChange={(e) => updateRow(index, { qty: Number(e.target.value) })}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-                />
-                <button
-                  type="button"
-                  onClick={() => removeRow(index)}
-                  aria-label={`Remove part ${index + 1}`}
-                  className="text-slate-400 hover:text-red-600"
-                >
-                  <Trash2 size={16} />
-                </button>
-              </div>
-            ))}
-            <button
-              type="button"
-              onClick={addRow}
-              className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-blue-700 hover:underline"
-            >
-              <Plus size={14} /> Add another part
-            </button>
-          </div>
-        </div>
-        )}
-
-        {/* Footer */}
-        <div className="flex justify-end gap-3 border-t border-slate-200 px-6 py-4">
+    <Modal
+      title={isEdit ? "Edit Service" : "Add Service"}
+      subtitle={
+        isEdit
+          ? "Update task details, assigned mechanic, hours, or labour cost."
+          : "Pick from the service catalogue or add a custom task."
+      }
+      size="md"
+      onClose={onClose}
+      footer={
+        <>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-yellow-300 bg-yellow-50 px-5 py-2 text-sm font-semibold text-slate-800 hover:bg-yellow-100"
+            className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
           >
             Cancel
           </button>
           <button
-            type="submit"
-            className="inline-flex items-center gap-2 rounded-lg bg-blue-900 px-5 py-2 text-sm font-semibold text-white hover:bg-blue-800"
+            type="button"
+            onClick={commitSave}
+            className="rounded-lg bg-[#1e3a8a] px-4 py-2 text-sm font-medium text-white hover:bg-[#172e6e]"
           >
-            <Plus size={16} /> {isEditing ? "Save Service" : "Add Service"}
+            {isEdit ? "Save Changes" : "Add Service"}
           </button>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit} noValidate className="space-y-4">
+        <FormField label="Task source">
+          <SegmentedControl
+            ariaLabel="Task source"
+            options={SOURCE_OPTIONS}
+            value={sourceMode}
+            onChange={handleSourceChange}
+          />
+        </FormField>
+
+        {sourceMode === "catalogue" ? (
+          <FormField
+            label="Service"
+            htmlFor="svc-catalogue"
+            required
+            error={errors.serviceId}
+          >
+            <select
+              id="svc-catalogue"
+              value={serviceId}
+              onChange={(e) => handleCataloguePick(e.target.value)}
+              className={`${baseInput} ${inputBorder(Boolean(errors.serviceId))}`}
+            >
+              <option value="">Select a service...</option>
+              {serviceCatalogue.map((svc) => (
+                <option key={svc.id} value={svc.id}>
+                  {svc.name} — {formatLKR(svc.labourCost)} ({svc.durationMin} min)
+                </option>
+              ))}
+            </select>
+          </FormField>
+        ) : (
+          <FormField
+            label="Custom task name"
+            htmlFor="svc-custom-name"
+            required
+            error={errors.name}
+          >
+            <input
+              id="svc-custom-name"
+              type="text"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                revalidate({ name: e.target.value });
+              }}
+              placeholder="e.g. Inspect hybrid battery cooling fan"
+              className={`${baseInput} ${inputBorder(Boolean(errors.name))}`}
+            />
+          </FormField>
+        )}
+
+        <div>
+          <FormField label="Assign mechanic" htmlFor="svc-mechanic">
+            <select
+              id="svc-mechanic"
+              value={mechanic}
+              onChange={(e) => setMechanic(e.target.value)}
+              className={`${baseInput} ${inputBorder(false)}`}
+            >
+              <option value="">Unassigned</option>
+              {mechanicsList.map((m) => (
+                <option key={m.id} value={m.name}>
+                  {m.name} — {m.role}
+                </option>
+              ))}
+            </select>
+          </FormField>
+
+          {suggested && mechanic !== suggested.name && (
+            <div className="mt-2 flex items-center justify-between gap-2 rounded-lg border border-blue-100 bg-blue-50/60 px-3 py-2 text-xs text-[#1e3a8a]">
+              <span className="inline-flex items-center gap-1.5">
+                <Sparkles size={13} aria-hidden="true" />
+                Suggested available: <strong>{suggested.name}</strong> (
+                {suggested.activeCount}{" "}
+                {suggested.activeCount === 1 ? "active task" : "active tasks"})
+              </span>
+              <button
+                type="button"
+                onClick={() => setMechanic(suggested.name)}
+                className="font-semibold text-[#1d4ed8] hover:underline"
+              >
+                Assign
+              </button>
+            </div>
+          )}
         </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <FormField
+            label="Estimated hours"
+            htmlFor="svc-est-hours"
+            required
+            error={errors.estHours}
+          >
+            <input
+              id="svc-est-hours"
+              type="number"
+              min="0.1"
+              step="0.25"
+              value={estHours}
+              onChange={(e) => {
+                setEstHours(e.target.value);
+                revalidate({ estHours: e.target.value });
+              }}
+              placeholder="e.g. 1.5"
+              className={`${baseInput} ${inputBorder(Boolean(errors.estHours))}`}
+            />
+          </FormField>
+
+          <FormField
+            label="Actual hours (optional)"
+            htmlFor="svc-actual-hours"
+            error={errors.actualHours}
+          >
+            <input
+              id="svc-actual-hours"
+              type="number"
+              min="0"
+              step="0.25"
+              value={actualHours}
+              onChange={(e) => {
+                setActualHours(e.target.value);
+                revalidate({ actualHours: e.target.value });
+              }}
+              placeholder="e.g. 1.5"
+              className={`${baseInput} ${inputBorder(Boolean(errors.actualHours))}`}
+            />
+          </FormField>
+        </div>
+
+        <FormField
+          label="Labour cost"
+          htmlFor="svc-labour-cost"
+          required
+          error={errors.labourCost}
+        >
+          <div
+            className={`flex overflow-hidden rounded-lg border bg-[#f5f7fb] focus-within:bg-white focus-within:ring-2 ${
+              errors.labourCost
+                ? "border-red-500 focus-within:border-red-500 focus-within:ring-red-100"
+                : "border-slate-300 focus-within:border-[#1e3a8a] focus-within:ring-blue-100"
+            }`}
+          >
+            <span className="flex items-center border-r border-slate-300 bg-slate-100 px-3 text-sm font-medium text-[#566174]">
+              LKR
+            </span>
+            <input
+              id="svc-labour-cost"
+              type="number"
+              min="0"
+              step="50"
+              value={labourCost}
+              onChange={(e) => {
+                setLabourCost(e.target.value);
+                revalidate({ labourCost: e.target.value });
+              }}
+              placeholder="0"
+              className="w-full bg-transparent px-3 py-2.5 text-sm text-[#111827] outline-none placeholder:text-slate-400"
+            />
+          </div>
+        </FormField>
+
+        <FormField label="Status">
+          <SegmentedControl
+            ariaLabel="Task status"
+            options={STATUS_OPTIONS}
+            value={status}
+            onChange={setStatus}
+          />
+        </FormField>
       </form>
-    </div>
+    </Modal>
   );
 }
