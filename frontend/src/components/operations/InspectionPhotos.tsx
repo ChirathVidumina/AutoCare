@@ -57,17 +57,18 @@ export default function InspectionPhotos({ readOnly = false }: { readOnly?: bool
                 <X size={14} />
               </button>
             )}
+
           </figure>
         ))}
 
         {!readOnly && (
-          <label className="flex aspect-[4/3] cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-blue-300 text-slate-400 hover:border-blue-500 hover:bg-blue-50 hover:text-blue-600">
+          <label className="relative flex aspect-[4/3] cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-blue-300 text-slate-400 hover:border-blue-500 hover:bg-blue-50 hover:text-blue-600">
             <ImagePlus size={28} />
             <span className="text-sm font-medium">Upload Photos</span>
             <input type="file" accept="image/*" multiple onChange={addPhotos} className="sr-only" />
           </label>
         )}
-      </div>
+        </div>
 
       {readOnly && photos.length === 0 && (
         <p className="text-sm text-slate-400">No inspection photos.</p>

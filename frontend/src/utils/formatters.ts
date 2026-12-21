@@ -1,29 +1,88 @@
 /**
  * Formatting utility functions for AutoCare application.
- * Provides consistent money, text, and identifier formatting.
+ * Provides consistent money, date, phone, and text formatting.
  */
+
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
 
 /**
  * Formats a numeric value into Sri Lankan Rupee currency string.
- * Example: 1500 -> "LKR 1,500.00"
+ * Example: 56168 -> "LKR 56,168.00"
  */
-export function formatMoney(amount: number): string {
+export function formatLKR(amount: number): string {
   return `LKR ${amount.toLocaleString("en-LK", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
 }
 
-/**
- * Alias for money formatting matching catalogue usage.
- */
-export const money = formatMoney;
+/** Existing aliases kept for catalogue and other modules. */
+export const formatMoney = formatLKR;
+export const money = formatLKR;
 
 /**
- * Extracts initials from a user's full name.
- * Example: "John Doe" -> "JD"
+ * Formats an ISO date or date-time string as "18 Dec 2026".
  */
-export function getInitials(name: string): string {
+export function formatDate(iso?: string | null): string {
+  if (!iso) return "—";
+  const datePart = iso.split("T")[0];
+  const [y, m, d] = datePart.split("-").map(Number);
+  if (!y || !m || !d || m < 1 || m > 12) return iso;
+  return `${String(d).padStart(2, "0")} ${MONTHS[m - 1]} ${y}`;
+}
+
+/**
+ * Formats an ISO date-time string as "18 Dec 2026, 09:30".
+ */
+export function formatDateTime(iso?: string | null): string {
+  if (!iso) return "—";
+  const dateStr = formatDate(iso);
+  const timePart = iso.split("T")[1];
+  if (!timePart) return dateStr;
+  const [hh, mm] = timePart.split(":");
+  if (!hh || !mm) return dateStr;
+  return `${dateStr}, ${hh.padStart(2, "0")}:${mm.padStart(2, "0")}`;
+}
+
+/**
+ * Formats a Sri Lankan mobile number as "+94 77 123 4567".
+ */
+export function formatPhone(phone?: string | null): string {
+  if (!phone) return "—";
+  const digits = phone.replace(/[^\d]/g, "");
+  let local: string;
+
+  if (digits.startsWith("94") && digits.length === 11) {
+    local = digits.slice(2);
+  } else if (digits.startsWith("0") && digits.length === 10) {
+    local = digits.slice(1);
+  } else if (digits.length === 9) {
+    local = digits;
+  } else {
+    return phone.trim();
+  }
+
+  return `+94 ${local.slice(0, 2)} ${local.slice(2, 5)} ${local.slice(5, 9)}`;
+}
+
+/**
+ * Extracts two-letter initials from a full name.
+ * Example: "Amila Ranathunga" -> "AR"
+ */
+export function initials(name: string): string {
   if (!name) return "";
   return name
     .trim()
@@ -34,6 +93,9 @@ export function getInitials(name: string): string {
     .join("")
     .toUpperCase();
 }
+
+/** Existing alias kept for other modules. */
+export const getInitials = initials;
 
 /**
  * Formats a full name from first and last name.

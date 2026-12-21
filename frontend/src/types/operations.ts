@@ -1,83 +1,105 @@
 /**
  * Operations Types for AutoCare (M2 Module)
- * Job Cards, Customers, Vehicles, and Dashboard Metrics.
+ * Customers, Vehicles, Job Cards, and Dashboard Metrics.
  */
 
-export type CustomerStatus = "Active" | "Pending" | "Inactive";
+export type CustomerType = "Registered" | "Walk-in";
 
-export interface Vehicle {
-  plateNo: string;
-  make: string;
-  model: string;
-  year: number;
-  color: string;
-  vin?: string;
-  lastMileage?: number;
-  engineNo?: string;
-  notes?: string;
+export interface AuditInfo {
+  createdBy: string;
+  createdAt: string; // ISO date-time
+  updatedBy?: string;
+  updatedAt?: string; // ISO date-time
 }
 
 export interface Customer {
-  id: string;
+  id: string; // "CUS-0001"
+  type: CustomerType;
   firstName: string;
   lastName: string;
-  email: string;
-  phone: string;
-  address?: string;
+  phone: string; // "+94771234567"
+  email?: string; // optional, not a login
+  street?: string;
   city?: string;
-  nic?: string;
-  status: CustomerStatus;
-  joinedDate: string;
-  vehicles: Vehicle[];
-  notes?: string;
+  accountActive?: boolean; // registered customers only
+  archived: boolean;
+  audit: AuditInfo;
 }
 
-export type JobCardStatus = "Open" | "In Progress" | "Completed" | "Invoiced" | "Cancelled";
-export type JobPriority = "Low" | "Medium" | "High";
-export type ServiceStatus = "Pending" | "In Progress" | "Completed";
+export type FuelType = "Petrol" | "Diesel" | "Hybrid" | "Electric";
+export type Transmission = "Auto" | "Manual";
 
-export interface ServiceItem {
+export interface Vehicle {
+  id: string; // "VEH-0001"
+  customerId: string;
+  plateNo: string; // "WP CAB-4521", unique
+  make: string;
+  model: string;
+  year?: number;
+  engineType?: string; // "1.5L Hybrid"
+  vin?: string; // 17 characters, unique
+  fuelType: FuelType;
+  transmission: Transmission;
+  audit: AuditInfo;
+}
+
+export type JobCardStatus =
+  | "Open"
+  | "In progress"
+  | "Completed"
+  | "Invoiced"
+  | "Cancelled";
+
+export type Priority = "Low" | "Normal" | "High";
+export type TaskStatus = "Pending" | "In progress" | "Completed";
+
+export interface JobTask {
   id: string;
-  description: string;
-  type: string;
-  labourCost: number;
-  status: ServiceStatus;
+  serviceId?: string; // from the M3 catalogue; empty for a custom task
+  name: string;
   mechanic?: string;
-  estimatedHours?: number;
-  completedAt?: string;
+  estHours: number;
+  actualHours?: number;
+  labourCost: number; // LKR
+  status: TaskStatus;
 }
 
-export interface PartItem {
-  id: string;
+export interface JobPart {
   partNo: string;
   name: string;
   qty: number;
-  unitPrice: number;
-  category: string;
+  unitPrice: number; // LKR
 }
 
 export interface JobCard {
-  id: string;
-  customer: string;
-  vehicle: string;
-  plateNo: string;
-  assignedMechanic: string;
+  id: string; // "JC-0146"
+  customerId: string;
+  vehicleId: string;
   status: JobCardStatus;
-  priority: JobPriority;
-  createdDate: string;
-  promisedDate: string;
-  fuelLevel: string;
-  odometerReading: number;
-  customerComplaints: string[];
-  services: ServiceItem[];
-  parts: PartItem[];
-  customerInfo: {
-    phone: string;
-    email: string;
-    address: string;
-  };
-  inspectionPhotos?: string[];
+  priority: Priority;
+  issue: string;
+  notes: string; // for mechanics
+  mileageKm: number;
+  fuelLevel: number; // 0 to 100
+  leadMechanic?: string;
+  leadAssignedBy?: string;
+  leadAssignedAt?: string; // ISO date-time
+  tasks: JobTask[];
+  parts: JobPart[];
+  completedAt?: string; // ISO date-time
+  audit: AuditInfo;
 }
+
+export interface JobCardTotals {
+  labour: number;
+  parts: number;
+  subtotal: number;
+  serviceCharge: number;
+  vat: number;
+  grandTotal: number;
+}
+
+// Dashboard types (unchanged)
 
 export interface Stat {
   title: string;
@@ -105,7 +127,11 @@ export interface MechanicPerformance {
   rating: number;
 }
 
-export type JobStatus = "In Progress" | "Pending Inspection" | "Waiting on Parts" | "Completed";
+export type JobStatus =
+  | "In Progress"
+  | "Pending Inspection"
+  | "Waiting on Parts"
+  | "Completed";
 
 export interface PendingJob {
   id: string;
