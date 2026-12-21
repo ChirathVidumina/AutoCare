@@ -2,6 +2,7 @@ import {
   findCustomerByPhone,
   findVehicleByPlate,
   findVehicleByVin,
+  getCustomerById,
 } from "../mocks/customersData";
 import type { FuelType, Transmission } from "../types/operations";
 import { fullName } from "./formatters";
@@ -114,6 +115,8 @@ export function validateVehicleDraft(
   vehicle: VehicleFormValues,
   options?: {
     existingVehicleId?: string;
+    existingVin?: string;
+    includePlateOwner?: boolean;
     otherPlatesInForm?: string[];
     otherVinsInForm?: string[];
   }
@@ -127,7 +130,16 @@ export function validateVehicleDraft(
   } else {
     const existing = findVehicleByPlate(cleanPlate, options?.existingVehicleId);
     if (existing) {
-      errors.plateNo = `${cleanPlate} is already registered.`;
+      const owner = options?.includePlateOwner
+        ? getCustomerById(existing.customerId)
+        : undefined;
+      if (owner) {
+        const ownerName = fullName(owner.firstName, owner.lastName);
+        errors.plateNo = `This plate is already registered to ${ownerName} (${owner.id}).`;
+        errors.duplicatePlateOwner = { id: owner.id, name: ownerName };
+      } else {
+        errors.plateNo = `${cleanPlate} is already registered.`;
+      }
     } else if (options?.otherPlatesInForm?.includes(compactPlate)) {
       errors.plateNo = `${cleanPlate} is duplicated in this form.`;
     }
@@ -151,16 +163,26 @@ export function validateVehicleDraft(
 
   const cleanVin = vehicle.vin.trim().toUpperCase();
   if (cleanVin) {
-    if (!/^[A-Z0-9]{17}$/.test(cleanVin)) {
-      errors.vin = "VIN must be 17 letters or digits";
-    } else if (findVehicleByVin(cleanVin, options?.existingVehicleId)) {
+    const unchangedExistingVin =
+      options?.existingVin !== undefined &&
+      cleanVin === options.existingVin.trim().toUpperCase();
+
+    if (findVehicleByVin(cleanVin, options?.existingVehicleId)) {
       errors.vin = "This VIN is already registered.";
     } else if (options?.otherVinsInForm?.includes(cleanVin)) {
       errors.vin = "This VIN is duplicated in this form.";
+    } else if (!unchangedExistingVin && !/^[A-Z0-9]{17}$/.test(cleanVin)) {
+      errors.vin = "VIN must be 17 letters or digits";
     }
   }
 
   return errors;
+}
+
+export function hasVehicleErrors(errors: VehicleFieldErrors): boolean {
+  return Boolean(
+    errors.plateNo || errors.make || errors.model || errors.year || errors.vin
+  );
 }
 
 export function validateWalkInForm(
@@ -196,8 +218,6 @@ export function hasWalkInFormErrors(errors: WalkInFormErrors): boolean {
       errors.personal.phoneLocal ||
       errors.personal.email
   );
-  const hasVehicles = errors.vehicles.some((v) =>
-    Boolean(v.plateNo || v.make || v.model || v.year || v.vin)
-  );
+  const hasVehicles = errors.vehicles.some((v) => hasVehicleErrors(v));
   return hasPersonal || hasVehicles;
 }

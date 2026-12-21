@@ -17,15 +17,21 @@ import ProfileStats from "../../components/customers/ProfileStats";
 import ServiceHistoryTable from "../../components/customers/ServiceHistoryTable";
 import VehicleCard from "../../components/customers/VehicleCard";
 import CustomerFormModal from "../../components/operations/CustomerFormModal";
+import VehicleFormModal from "../../components/operations/VehicleFormModal";
 import AuditLine from "../../components/ui/AuditLine";
 import Modal from "../../components/ui/Modal";
 import "../job-cards/jobCardPrint.css";
+
+type VehicleModalState =
+  | { mode: "add" }
+  | { mode: "edit"; vehicle: Vehicle }
+  | null;
 
 export default function CustomerProfilePage() {
   const { id } = useParams();
   const [, setVersion] = useState(0);
   const [editingProfile, setEditingProfile] = useState(false);
-  const [addingVehicle, setAddingVehicle] = useState(false);
+  const [vehicleModal, setVehicleModal] = useState<VehicleModalState>(null);
   const [jobCardVehicle, setJobCardVehicle] = useState<Vehicle | "any" | null>(null);
 
   const customer = getCustomerById(id);
@@ -90,7 +96,7 @@ export default function CustomerProfilePage() {
               </h2>
               <button
                 type="button"
-                onClick={() => setAddingVehicle(true)}
+                onClick={() => setVehicleModal({ mode: "add" })}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#1e3a8a] hover:bg-slate-50 print:hidden"
               >
                 <Plus size={14} aria-hidden="true" />
@@ -108,6 +114,7 @@ export default function CustomerProfilePage() {
                     vehicle={vehicle}
                     lastServiceDate={lastServiceDate}
                     onNewJobCard={(v) => setJobCardVehicle(v)}
+                    onEdit={(v) => setVehicleModal({ mode: "edit", vehicle: v })}
                   />
                 );
               })}
@@ -137,26 +144,18 @@ export default function CustomerProfilePage() {
         />
       )}
 
-      {/* Temporary placeholder until VehicleFormModal is built in Step 7 */}
-      {addingVehicle && (
-        <Modal
-          title="Add Vehicle"
-          size="sm"
-          onClose={() => setAddingVehicle(false)}
-          footer={
-            <button
-              type="button"
-              onClick={() => setAddingVehicle(false)}
-              className="rounded-lg bg-[#1e3a8a] px-4 py-2 text-sm font-medium text-white hover:bg-[#172e6e]"
-            >
-              Close
-            </button>
-          }
-        >
-          <p className="text-sm text-[#566174]">
-            Add / Edit Vehicle modal will be connected here in Step 7.
-          </p>
-        </Modal>
+      {vehicleModal && (
+        <VehicleFormModal
+          key={vehicleModal.mode === "edit" ? vehicleModal.vehicle.id : "add-vehicle"}
+          mode={vehicleModal.mode}
+          customer={customer}
+          vehicle={vehicleModal.mode === "edit" ? vehicleModal.vehicle : undefined}
+          onClose={() => setVehicleModal(null)}
+          onSaved={() => {
+            setVehicleModal(null);
+            setVersion((v) => v + 1);
+          }}
+        />
       )}
 
       {/* Temporary placeholder until CreateJobCardModal is rebuilt in Step 9 */}

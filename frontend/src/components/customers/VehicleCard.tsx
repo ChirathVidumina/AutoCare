@@ -1,4 +1,4 @@
-import { Car } from "lucide-react";
+import { Car, Pencil } from "lucide-react";
 import type { Vehicle } from "../../types/operations";
 import { formatDate } from "../../utils/formatters";
 
@@ -6,12 +6,14 @@ export interface VehicleCardProps {
   vehicle: Vehicle;
   lastServiceDate: string | null;
   onNewJobCard: (vehicle: Vehicle) => void;
+  onEdit: (vehicle: Vehicle) => void;
 }
 
 export default function VehicleCard({
   vehicle,
   lastServiceDate,
   onNewJobCard,
+  onEdit,
 }: VehicleCardProps) {
   const title = [vehicle.year, vehicle.make, vehicle.model]
     .filter(Boolean)
@@ -54,6 +56,16 @@ export default function VehicleCard({
           className="text-xs font-semibold text-[#1d4ed8] hover:underline"
         >
           New job card
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onEdit(vehicle)}
+          aria-label={`Edit ${vehicle.plateNo}`}
+          title="Edit vehicle"
+          className="rounded p-1 text-slate-500 transition-colors hover:bg-slate-100 hover:text-[#1e3a8a]"
+        >
+          <Pencil size={15} aria-hidden="true" />
         </button>
       </div>
     </div>
