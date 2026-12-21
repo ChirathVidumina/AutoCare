@@ -1,301 +1,308 @@
-import { useState, type ReactNode } from "react";
+import { useReducer, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, Eye, ListFilter, Pencil, Plus, Search,
-  TrendingDown, TrendingUp, UserPlus, Users, Wrench,
+  Eye,
+  Pencil,
+  Plus,
+  Search,
+  Trash2,
+  User,
+  UserCheck,
+  UserPlus,
+  Users,
 } from "lucide-react";
+import { CUSTOMERS_PAGE_SIZE } from "../../constants/operations";
 import {
+  archiveCustomer,
+  canArchiveCustomer,
   customers,
-  formatDate,
-  fullName,
-  getCustomerStats,
-  getCustomerVehicles,
-  type Customer,
-  type CustomerStatus,
+  getVehiclesByCustomer,
 } from "../../mocks/customersData";
-import CustomerFormModal from "../../components/operations/CustomerFormModal";
-import { jobCards } from "../../mocks/jobCardsData";
+import { getJobCardsByCustomer } from "../../mocks/jobCardsData";
+import type { Customer, CustomerType } from "../../types/operations";
+import { formatDate, formatPhone, fullName } from "../../utils/formatters";
+import Badge, { badgeToneFor } from "../../components/ui/Badge";
+import ConfirmDialog from "../../components/ui/ConfirmDialog";
+import Modal from "../../components/ui/Modal";
+import Pagination from "../../components/ui/Pagination";
+import StatCard from "../../components/ui/StatCard";
 
-// TODO: read these from the Booking module (M4) when it is ready
-const PENDING_BOOKINGS_SAMPLE = 3;
-const PENDING_BOOKINGS_TREND_SAMPLE = { text: "-8%", direction: "down" } as const;
+type TypeFilter = "All" | CustomerType;
+type SortOption = "lastVisit" | "name" | "newest";
 
-const PAGE_SIZES = [5, 8, 10];
-
-type SortKey = "recent" | "name" | "id";
-const sortLabels: Record<SortKey, string> = {
-  recent: "Last visit (newest)",
-  name: "Name (A–Z)",
-  id: "Customer ID",
-};
-
-const statusStyles: Record<CustomerStatus, string> = {
-  Active: "bg-green-100 text-green-700",
-  Pending: "bg-yellow-100 text-yellow-700",
-  Inactive: "bg-sky-100 text-sky-700",
-};
-
-type Trend = { text: string; direction: "up" | "down" | "none" };
-
-/** Compares a number with last month: "+20%" when there is something to compare with, otherwise "+2". */
-function change(now: number, before: number): Trend {
-  const diff = now - before;
-  const sign = diff >= 0 ? "+" : "";
-  const text = before > 0 ? `${sign}${Math.round((diff / before) * 100)}%` : `${sign}${diff}`;
-  return { text, direction: diff > 0 ? "up" : diff < 0 ? "down" : "none" };
+interface FilterState {
+  search: string;
+  type: TypeFilter;
+  sort: SortOption;
+  page: number;
 }
 
-function SummaryCard({ label, value, icon, trend }: { label: string; value: number; icon: ReactNode; trend: Trend }) {
-  return (
-    <div className="rounded-2xl border border-slate-300 bg-white p-5 shadow-sm">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-[15px] font-medium text-slate-600">{label}</p>
-          <p className="mt-1 text-2xl font-bold text-slate-900">{value}</p>
-        </div>
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-yellow-100 text-yellow-600">
-          {icon}
-        </span>
-      </div>
-      <p
-        className={`mt-4 flex items-center gap-1.5 text-xs font-semibold ${
-          trend.direction === "up" ? "text-green-600" : trend.direction === "down" ? "text-red-600" : "text-slate-500"
-        }`}
-      >
-        {trend.direction === "up" && <TrendingUp size={16} />}
-        {trend.direction === "down" && <TrendingDown size={16} />}
-        {trend.text}
-        <span className="font-normal text-slate-400">vs last month</span>
-      </p>
-    </div>
-  );
-}
+type FilterAction =
+  | { type: "SET_SEARCH"; payload: string }
+  | { type: "SET_TYPE"; payload: TypeFilter }
+  | { type: "SET_SORT"; payload: SortOption }
+  | { type: "SET_PAGE"; payload: number };
 
-/** Page buttons like "1 2 … 9": first, last, and the pages next to the current one. */
-function pageNumbers(current: number, count: number): (number | "…")[] {
-  const pages: (number | "…")[] = [];
-  for (let n = 1; n <= count; n++) {
-    if (n === 1 || n === count || Math.abs(n - current) <= 1) pages.push(n);
-    else if (pages[pages.length - 1] !== "…") pages.push("…");
+const initialFilters: FilterState = {
+  search: "",
+  type: "All",
+  sort: "lastVisit",
+  page: 1,
+};
+
+function filterReducer(state: FilterState, action: FilterAction): FilterState {
+  switch (action.type) {
+    case "SET_SEARCH":
+      return { ...state, search: action.payload, page: 1 };
+    case "SET_TYPE":
+      return { ...state, type: action.payload, page: 1 };
+    case "SET_SORT":
+      return { ...state, sort: action.payload, page: 1 };
+    case "SET_PAGE":
+      return { ...state, page: action.payload };
   }
-  return pages;
 }
 
 export default function CustomersPage() {
-  const [search, setSearch] = useState("");
-  const [sortBy, setSortBy] = useState<SortKey>("recent");
-  const [sortOpen, setSortOpen] = useState(false);
-  const [pageSize, setPageSize] = useState(8);
-  const [page, setPage] = useState(1);
-  // null = closed, "new" = Add New Customer, a customer = Edit that customer
-  const [formFor, setFormFor] = useState<Customer | "new" | null>(null);
-  const [savedMessage, setSavedMessage] = useState<{ text: string; id: string } | null>(null);
+  const [filters, dispatch] = useReducer(filterReducer, initialFilters);
+  const [, setVersion] = useState(0);
+  const [archiveTarget, setArchiveTarget] = useState<Customer | null>(null);
+  const [formTarget, setFormTarget] = useState<Customer | "new" | null>(null);
 
-  const handleSaved = (saved: Customer) => {
-    setSavedMessage({
-      text: formFor === "new" ? `${fullName(saved)} was added as ${saved.id}.` : `${fullName(saved)}'s details were updated.`,
-      id: saved.id,
-    });
-    setFormFor(null);
-  };
+  const visibleCustomers = customers.filter((c) => !c.archived);
 
-  // one row per customer, with the numbers worked out from their job cards
-  const rows = customers.map((c) => ({
-    customer: c,
-    vehicles: getCustomerVehicles(c.id),
-    ...getCustomerStats(c.id),
-  }));
-
-  // ----- summary cards -----
-  const thisMonth = new Date().toLocaleDateString("en-CA").slice(0, 7); // "2026-10"
-  const lastMonthDate = new Date();
-  lastMonthDate.setDate(1);
-  lastMonthDate.setMonth(lastMonthDate.getMonth() - 1);
-  const lastMonth = lastMonthDate.toLocaleDateString("en-CA").slice(0, 7); // "2026-09"
-
-  const newThisMonth = customers.filter((c) => c.joinedAt.startsWith(thisMonth)).length;
-  const newLastMonth = customers.filter((c) => c.joinedAt.startsWith(lastMonth)).length;
-  const activeServices = jobCards.filter((j) => j.status === "Open" || j.status === "In Progress").length;
-  const activeAtMonthStart = jobCards.filter(
-    (j) => (j.status === "Open" || j.status === "In Progress") && j.createdAt < `${thisMonth}-01`
+  // Summary counts
+  const now = new Date();
+  const thisMonthPrefix = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const totalCount = visibleCustomers.length;
+  const registeredCount = visibleCustomers.filter((c) => c.type === "Registered").length;
+  const walkInCount = visibleCustomers.filter((c) => c.type === "Walk-in").length;
+  const newThisMonth = visibleCustomers.filter((c) =>
+    c.audit.createdAt.startsWith(thisMonthPrefix)
   ).length;
 
-  const customerTrend = change(customers.length, customers.length - newThisMonth);
-  const serviceTrend = change(activeServices, activeAtMonthStart);
-  const bookingTrend: Trend = PENDING_BOOKINGS_TREND_SAMPLE;
-  const newTrend = change(newThisMonth, newLastMonth);
-
-  // ----- search, sort, pages -----
-  const query = search.trim().toLowerCase();
-  const filtered = rows.filter(
-    (r) =>
-      query === "" ||
-      fullName(r.customer).toLowerCase().includes(query) ||
-      r.customer.id.toLowerCase().includes(query) ||
-      r.customer.phone.replace(/\s/g, "").includes(query.replace(/\s/g, "")) ||
-      r.vehicles.some((v) => v.plateNo.toLowerCase().includes(query))
-  );
-
-  const sorted = [...filtered].sort((a, b) => {
-    if (sortBy === "name") return fullName(a.customer).localeCompare(fullName(b.customer));
-    if (sortBy === "id") return a.customer.id.localeCompare(b.customer.id);
-    return (b.lastVisit ?? "").localeCompare(a.lastVisit ?? ""); // most recent visit first
+  // Enrich rows with vehicles and last visit date
+  const rows = visibleCustomers.map((customer) => {
+    const customerVehicles = getVehiclesByCustomer(customer.id);
+    const customerJobs = getJobCardsByCustomer(customer.id);
+    const lastVisit = customerJobs[0]?.audit.createdAt ?? null;
+    return { customer, vehicles: customerVehicles, lastVisit };
   });
 
-  const pageCount = Math.max(1, Math.ceil(sorted.length / pageSize));
-  const currentPage = Math.min(page, pageCount);
-  const firstIndex = (currentPage - 1) * pageSize;
-  const pageRows = sorted.slice(firstIndex, firstIndex + pageSize);
+  // Search and type filter
+  const query = filters.search.trim().toLowerCase();
+  const compactQuery = query.replace(/\s+/g, "");
+
+  const filtered = rows.filter(({ customer, vehicles }) => {
+    if (filters.type !== "All" && customer.type !== filters.type) return false;
+    if (!query) return true;
+
+    const name = fullName(customer.firstName, customer.lastName).toLowerCase();
+    const matchesName = name.includes(query);
+    const matchesId = customer.id.toLowerCase().includes(query);
+    const matchesPhone = customer.phone.replace(/\s+/g, "").toLowerCase().includes(compactQuery);
+    const matchesPlate = vehicles.some((v) =>
+      v.plateNo.replace(/\s+/g, "").toLowerCase().includes(compactQuery)
+    );
+
+    return matchesName || matchesId || matchesPhone || matchesPlate;
+  });
+
+  // Sort
+  const sorted = [...filtered].sort((a, b) => {
+    if (filters.sort === "name") {
+      return fullName(a.customer.firstName, a.customer.lastName).localeCompare(
+        fullName(b.customer.firstName, b.customer.lastName)
+      );
+    }
+    if (filters.sort === "newest") {
+      return b.customer.audit.createdAt.localeCompare(a.customer.audit.createdAt);
+    }
+    return (b.lastVisit ?? "").localeCompare(a.lastVisit ?? "");
+  });
+
+  // Paginate
+  const totalPages = Math.max(1, Math.ceil(sorted.length / CUSTOMERS_PAGE_SIZE));
+  const currentPage = Math.min(filters.page, totalPages);
+  const startIndex = (currentPage - 1) * CUSTOMERS_PAGE_SIZE;
+  const pageRows = sorted.slice(startIndex, startIndex + CUSTOMERS_PAGE_SIZE);
+
+  const canArchiveTarget = archiveTarget ? canArchiveCustomer(archiveTarget.id) : false;
+
+  const handleConfirmArchive = () => {
+    if (!archiveTarget || !canArchiveTarget) return;
+    archiveCustomer(archiveTarget.id);
+    setArchiveTarget(null);
+    setVersion((v) => v + 1);
+  };
 
   return (
-    <div className="p-8">
+    <div className="min-h-full bg-[#f5f7fb] p-6 sm:p-8">
+      {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Customer Overview</h1>
-          <p className="text-sm text-slate-500">Manage relationships and view each client's service history</p>
+          <h1 className="text-xl font-semibold text-[#111827]">Customer Overview</h1>
+          <p className="mt-0.5 text-sm text-[#566174]">
+            Manage customer relationships and view service history
+          </p>
         </div>
+
         <button
           type="button"
-          onClick={() => setFormFor("new")}
-          className="inline-flex items-center gap-2 rounded-lg bg-blue-900 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-800"
+          onClick={() => setFormTarget("new")}
+          className="inline-flex items-center gap-2 rounded-lg bg-[#1e3a8a] px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-[#172e6e]"
         >
-          <Plus size={18} /> Add New Customer
+          <Plus size={18} aria-hidden="true" />
+          Add New Customer
         </button>
       </div>
 
-      <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        <SummaryCard label="Total Customers" value={customers.length} icon={<Users size={20} />} trend={customerTrend} />
-        <SummaryCard label="Active Services" value={activeServices} icon={<Wrench size={20} />} trend={serviceTrend} />
-        <SummaryCard label="Pending Bookings" value={PENDING_BOOKINGS_SAMPLE} icon={<CalendarClock size={20} />} trend={bookingTrend} />
-        <SummaryCard label="New This Month" value={newThisMonth} icon={<UserPlus size={20} />} trend={newTrend} />
+      {/* Stat Cards */}
+      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Total Customers"
+          value={totalCount.toLocaleString()}
+          icon={<Users size={20} />}
+        />
+        <StatCard
+          label="Registered"
+          value={registeredCount.toLocaleString()}
+          trend="+5% this month"
+          icon={<UserCheck size={20} />}
+        />
+        <StatCard
+          label="Walk-in"
+          value={walkInCount.toLocaleString()}
+          trend="+15% this month"
+          icon={<User size={20} />}
+        />
+        <StatCard
+          label="New This Month"
+          value={newThisMonth.toLocaleString()}
+          icon={<UserPlus size={20} />}
+        />
       </div>
 
-      {savedMessage && (
-        <p role="status" className="mt-6 flex flex-wrap items-center gap-2 rounded-lg bg-green-50 px-4 py-3 text-sm text-green-800">
-          <CheckCircle2 size={18} /> {savedMessage.text}
-          <Link to={`/customers/${savedMessage.id}`} className="font-semibold underline">
-            View profile
-          </Link>
-          <button type="button" onClick={() => setSavedMessage(null)} className="ml-auto text-green-700 hover:underline">
-            Dismiss
-          </button>
-        </p>
-      )}
-
-      {/* Search and sort */}
-      <div className="mt-10 flex flex-wrap items-center gap-6">
+      {/* Search & Filters */}
+      <div className="mt-6 flex flex-wrap items-center gap-3">
         <div className="relative min-w-[260px] flex-1">
-          <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search
+            size={16}
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+          />
           <input
             type="search"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1); // new search starts from the first page
-            }}
-            placeholder="Search by name, customer ID, phone or plate"
-            className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-11 pr-3 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100"
+            value={filters.search}
+            onChange={(e) => dispatch({ type: "SET_SEARCH", payload: e.target.value })}
+            placeholder="Search by name, phone, customer ID or vehicle plate"
+            aria-label="Search customers"
+            className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pl-10 pr-3 text-sm text-[#111827] outline-none placeholder:text-slate-400 focus:border-[#1e3a8a] focus:ring-2 focus:ring-blue-100"
           />
         </div>
 
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setSortOpen(!sortOpen)}
-            aria-expanded={sortOpen}
-            className="inline-flex items-center gap-2 rounded-lg bg-slate-200 px-6 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-300"
-          >
-            <ListFilter size={18} /> Sort
-          </button>
-          {sortOpen && (
-            <ul className="absolute right-0 z-10 mt-2 w-52 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
-              {(Object.keys(sortLabels) as SortKey[]).map((key) => (
-                <li key={key}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSortBy(key);
-                      setSortOpen(false);
-                    }}
-                    className={`w-full px-4 py-2 text-left text-sm hover:bg-slate-100 ${
-                      sortBy === key ? "font-semibold text-blue-800" : "text-slate-700"
-                    }`}
-                  >
-                    {sortLabels[key]}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <select
+          aria-label="Filter by customer type"
+          value={filters.type}
+          onChange={(e) => dispatch({ type: "SET_TYPE", payload: e.target.value as TypeFilter })}
+          className="rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#111827] outline-none focus:border-[#1e3a8a]"
+        >
+          <option value="All">Customer type: All</option>
+          <option value="Registered">Registered</option>
+          <option value="Walk-in">Walk-in</option>
+        </select>
+
+        <select
+          aria-label="Sort customers"
+          value={filters.sort}
+          onChange={(e) => dispatch({ type: "SET_SORT", payload: e.target.value as SortOption })}
+          className="rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#111827] outline-none focus:border-[#1e3a8a]"
+        >
+          <option value="lastVisit">Sort: Last visit (newest)</option>
+          <option value="name">Sort: Name A–Z</option>
+          <option value="newest">Sort: Newest added</option>
+        </select>
       </div>
 
       {/* Table */}
-      <div className="mt-8 overflow-x-auto rounded-lg border border-slate-300 bg-white">
-        <table className="w-full min-w-[900px] text-left text-sm">
-          <thead>
-            <tr className="text-slate-500">
-              <th className="px-4 py-4 font-semibold">Customer Id</th>
-              <th className="px-4 py-4 font-semibold">Customer Name</th>
-              <th className="px-4 py-4 font-semibold">Vehicle</th>
-              <th className="px-4 py-4 font-semibold">Service Type</th>
-              <th className="px-4 py-4 font-semibold">Status</th>
-              <th className="px-4 py-4 font-semibold">Last Visit</th>
-              <th className="px-4 py-4 text-right font-semibold">Actions</th>
+      <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-xs">
+        <table className="w-full min-w-[860px] text-left text-sm">
+          <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-[#566174]">
+            <tr>
+              <th className="px-4 py-3.5">Customer ID</th>
+              <th className="px-4 py-3.5">Customer Name</th>
+              <th className="px-4 py-3.5">Phone</th>
+              <th className="px-4 py-3.5">Type</th>
+              <th className="px-4 py-3.5">Vehicles</th>
+              <th className="px-4 py-3.5">Last Visit</th>
+              <th className="px-4 py-3.5 text-right">Actions</th>
             </tr>
           </thead>
-          <tbody>
-            {pageRows.map(({ customer, vehicles, lastJob, lastVisit, lastServiceType, status }) => {
-              // show the vehicle from the latest visit, otherwise their first vehicle
-              const shown = vehicles.find((v) => v.plateNo === lastJob?.plateNo) ?? vehicles[0];
+          <tbody className="divide-y divide-slate-200 text-[#111827]">
+            {pageRows.map(({ customer, vehicles, lastVisit }) => {
+              const name = fullName(customer.firstName, customer.lastName);
+              const vehicleCountLabel = `${vehicles.length} ${
+                vehicles.length === 1 ? "vehicle" : "vehicles"
+              }`;
+
               return (
-                <tr key={customer.id} className="border-t border-slate-200 text-slate-800 hover:bg-slate-50">
-                  <td className="px-4 py-4">{customer.id}</td>
-                  <td className="px-4 py-4">{fullName(customer)}</td>
-                  <td className="px-4 py-4">
-                    {shown ? `${shown.make} ${shown.model}` : "—"}
-                    {shown && <span className="ml-1 text-xs text-slate-500">· {shown.plateNo}</span>}
-                    {vehicles.length > 1 && (
-                      <span className="ml-1 text-xs text-slate-500">+{vehicles.length - 1} more</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-4">{lastServiceType ?? <span className="text-slate-400">—</span>}</td>
-                  <td className="px-4 py-4">
-                    <span
-                      className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-semibold ${statusStyles[status]}`}
+                <tr key={customer.id} className="transition-colors hover:bg-slate-50/70">
+                  <td className="px-4 py-3.5 font-medium text-[#566174]">{customer.id}</td>
+                  <td className="px-4 py-3.5">
+                    <Link
+                      to={`/customers/${customer.id}`}
+                      className="font-medium text-[#111827] hover:text-[#1d4ed8] hover:underline"
                     >
-                      <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                      {status}
-                    </span>
+                      {name}
+                    </Link>
                   </td>
-                  <td className="px-4 py-4">
-                    {lastVisit ? formatDate(lastVisit) : <span className="text-slate-400">No visits yet</span>}
+                  <td className="px-4 py-3.5 text-[#566174]">{formatPhone(customer.phone)}</td>
+                  <td className="px-4 py-3.5">
+                    <Badge tone={badgeToneFor(customer.type)} dot>
+                      {customer.type}
+                    </Badge>
                   </td>
-                  <td className="px-4 py-4">
+                  <td className="px-4 py-3.5 text-[#566174]">{vehicleCountLabel}</td>
+                  <td className="px-4 py-3.5 text-[#566174]">
+                    {lastVisit ? formatDate(lastVisit) : "No visits yet"}
+                  </td>
+                  <td className="px-4 py-3.5">
                     <div className="flex items-center justify-end gap-3">
                       <Link
                         to={`/customers/${customer.id}`}
-                        aria-label={`View ${fullName(customer)}`}
-                        className="text-slate-400 hover:text-slate-700"
+                        aria-label={`View ${name}`}
+                        title="View profile"
+                        className="text-slate-500 transition-colors hover:text-[#1d4ed8]"
                       >
-                        <Eye size={18} />
+                        <Eye size={17} aria-hidden="true" />
                       </Link>
                       <button
                         type="button"
-                        onClick={() => setFormFor(customer)}
-                        aria-label={`Edit ${fullName(customer)}`}
-                        className="text-blue-800 hover:text-blue-600"
+                        onClick={() => setFormTarget(customer)}
+                        aria-label={`Edit ${name}`}
+                        title="Edit customer"
+                        className="text-slate-500 transition-colors hover:text-[#1e3a8a]"
                       >
-                        <Pencil size={16} />
+                        <Pencil size={16} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setArchiveTarget(customer)}
+                        aria-label={`Archive ${name}`}
+                        title="Archive customer"
+                        className="text-slate-500 transition-colors hover:text-red-600"
+                      >
+                        <Trash2 size={16} aria-hidden="true" />
                       </button>
                     </div>
                   </td>
                 </tr>
               );
             })}
+
             {pageRows.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-4 py-10 text-center text-slate-500">
+                <td colSpan={7} className="px-4 py-12 text-center text-sm text-[#566174]">
                   No customers found.
                 </td>
               </tr>
@@ -304,75 +311,57 @@ export default function CustomersPage() {
         </table>
       </div>
 
-      {/* Footer: rows per page and page buttons */}
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-700">
-        <label className="flex items-center gap-2">
-          Showing
-          <select
-            value={pageSize}
-            onChange={(e) => {
-              setPageSize(Number(e.target.value));
-              setPage(1);
-            }}
-            aria-label="Rows per page"
-            className="rounded-full border-0 bg-yellow-400 px-2.5 py-1 text-xs font-semibold text-slate-900"
-          >
-            {PAGE_SIZES.map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-          out of {sorted.length}
-        </label>
+      {/* Pagination */}
+      <Pagination
+        page={currentPage}
+        pageSize={CUSTOMERS_PAGE_SIZE}
+        total={sorted.length}
+        onPageChange={(nextPage) => dispatch({ type: "SET_PAGE", payload: nextPage })}
+      />
 
-        <nav aria-label="Pagination" className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setPage(currentPage - 1)}
-            disabled={currentPage === 1}
-            aria-label="Previous page"
-            className="flex h-7 w-7 items-center justify-center rounded-full bg-yellow-400 text-slate-900 disabled:opacity-40"
-          >
-            <ChevronLeft size={16} />
-          </button>
-          {pageNumbers(currentPage, pageCount).map((n, i) =>
-            n === "…" ? (
-              <span key={`gap-${i}`} className="px-1 text-slate-500">
-                …
-              </span>
-            ) : (
-              <button
-                key={n}
-                type="button"
-                onClick={() => setPage(n)}
-                aria-current={n === currentPage ? "page" : undefined}
-                className={`h-7 w-7 rounded-full text-xs font-semibold shadow-sm ${
-                  n === currentPage ? "bg-yellow-200 text-slate-900" : "bg-white text-slate-700 hover:bg-slate-100"
-                }`}
-              >
-                {n}
-              </button>
-            )
-          )}
-          <button
-            type="button"
-            onClick={() => setPage(currentPage + 1)}
-            disabled={currentPage === pageCount}
-            aria-label="Next page"
-            className="flex h-7 w-7 items-center justify-center rounded-full bg-yellow-400 text-slate-900 disabled:opacity-40"
-          >
-            <ChevronRight size={16} />
-          </button>
-        </nav>
-      </div>
-
-      {formFor !== null && (
-        <CustomerFormModal
-          customer={formFor === "new" ? undefined : formFor}
-          onClose={() => setFormFor(null)}
-          onSaved={handleSaved}
+      {/* Archive Customer Dialog (A05.01a) */}
+      {archiveTarget && (
+        <ConfirmDialog
+          title="Archive customer?"
+          message={
+            <p>
+              <strong>
+                {fullName(archiveTarget.firstName, archiveTarget.lastName)} ({archiveTarget.id})
+              </strong>{" "}
+              will be hidden from customer lists. An admin can restore them later.
+            </p>
+          }
+          rule="Customers with open job cards or unpaid invoices can't be archived."
+          ruleTone={canArchiveTarget ? "muted" : "danger"}
+          cancelLabel="Cancel"
+          confirmLabel="Archive"
+          confirmDisabled={!canArchiveTarget}
+          onCancel={() => setArchiveTarget(null)}
+          onConfirm={handleConfirmArchive}
         />
+      )}
+
+      {/* Temporary placeholder until CustomerFormModal is rebuilt in Steps 4 & 5 */}
+      {formTarget && (
+        <Modal
+          title={formTarget === "new" ? "Add Walk-in Customer" : "Edit Customer"}
+          size="sm"
+          onClose={() => setFormTarget(null)}
+          footer={
+            <button
+              type="button"
+              onClick={() => setFormTarget(null)}
+              className="rounded-lg bg-[#1e3a8a] px-4 py-2 text-sm font-medium text-white hover:bg-[#172e6e]"
+            >
+              Close
+            </button>
+          }
+        >
+          <p className="text-sm text-[#566174]">
+            The updated {formTarget === "new" ? "Add Walk-in Customer" : "Edit Customer"} form is
+            built in Steps 4 and 5.
+          </p>
+        </Modal>
       )}
     </div>
   );
