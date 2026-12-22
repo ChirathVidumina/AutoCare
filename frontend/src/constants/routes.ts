@@ -1,0 +1,34 @@
+/**
+ * Application Route Paths
+ */
+
+export const ROUTES = {
+  HOME: "/",
+  LOGIN: "/login",
+  ADMIN_LOGIN: "/admin",
+  REGISTER: "/register",
+  FORGOT_PASSWORD: "/forgot-password",
+  PROFILE: "/profile",
+  VIDEO_ASSISTANCE: "/video-assistance",
+
+  DASHBOARD: "/dashboard",
+  JOB_CARDS: "/job-cards",
+  JOB_CARD_DETAILS: (id: string) => `/job-cards/${id}`,
+  CUSTOMERS: "/customers",
+  CUSTOMER_PROFILE: (id: string) => `/customers/${id}`,
+
+  CATEGORIES: "/categories",
+  SERVICES_PACKAGES: "/services-packages",
+
+  BILLING: "/billing",
+  NEW_INVOICE: "/billing/new",
+  INVOICE_DETAILS: (id: string) => `/billing/${id}`,
+
+  INVENTORY: "/inventory",
+  STAFF: "/staff",
+
+  MECHANICS: "/mechanics",
+  REPORTS: "/reports",
+  NOTIFICATIONS: "/notifications",
+  SETTINGS: "/settings",
+} as const;

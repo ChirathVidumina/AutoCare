@@ -1,168 +1,100 @@
-
+import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 
 import MainLayout from "../components/layout/MainLayout";
+import PageLoader from "../components/ui/PageLoader";
+import ComingSoonPage from "../pages/coming-soon/ComingSoonPage";
+import NotFoundPage from "../pages/not-found/NotFoundPage";
 
-// M1 - Authentication
-import AdminLoginPage from "../modules/M1_Authentication/pages/AdminLoginPage";
-import RegisterPage from "../modules/M1_Authentication/pages/RegisterPage";
-import ForgotPasswordPage from "../modules/M1_Authentication/pages/ForgotPasswordPage";
-import ProfilePage from "../modules/M1_Authentication/pages/ProfilePage";
-import VideoAssistancePage from "../modules/M1_Authentication/pages/VideoAssistancePage";
+// Pages are loaded on demand so the first download stays small.
 
-// M2 - Dashboard, Job Cards and Customers
-import DashboardPage from "../modules/M2_Operations/pages/DashboardPage";
-import JobCardsPage from "../modules/M2_Operations/pages/JobCardsPage";
-import JobCardDetailsPage from "../modules/M2_Operations/pages/JobCardDetailsPage";
-import CustomersPage from "../modules/M2_Operations/pages/CustomersPage";
-import CustomerProfilePage from "../modules/M2_Operations/pages/CustomerProfilePage";
+// Domain 1: Authentication & Live Assistance
+const AdminLoginPage = lazy(() => import("../pages/login/AdminLoginPage"));
+const RegisterPage = lazy(() => import("../pages/register/RegisterPage"));
+const ForgotPasswordPage = lazy(() => import("../pages/forgot-password/ForgotPasswordPage"));
+const ProfilePage = lazy(() => import("../pages/profile/ProfilePage"));
+const VideoAssistancePage = lazy(() => import("../pages/video-assistance/VideoAssistancePage"));
 
-// M3 - Service Catalogue
-import CategoryList from "../modules/M3_ServiceCatalogue/pages/CategoryList";
-import ServicesPackages from "../modules/M3_ServiceCatalogue/pages/ServicesPackages";
+// Domain 2: Operations, Dashboard, Job Cards and Customers
+const DashboardPage = lazy(() => import("../pages/dashboard/DashboardPage"));
+const JobCardsPage = lazy(() => import("../pages/job-cards/JobCardsPage"));
+const JobCardDetailsPage = lazy(() => import("../pages/job-cards/JobCardDetailsPage"));
+const CustomersPage = lazy(() => import("../pages/customers/CustomersPage"));
+const CustomerProfilePage = lazy(() => import("../pages/customers/CustomerProfilePage"));
 
+// Domain 3: Service Catalogue
+const CategoryList = lazy(() => import("../pages/categories/CategoryList"));
+const ServicesPackages = lazy(() => import("../pages/services/ServicesPackages"));
 
-// M4 - Booking and Billing
-import InvoiceListPage from "../modules/M4_BookingBilling/InvoiceListPage";
-import CreateInvoicePage from "../modules/M4_BookingBilling/CreateInvoicePage";
-import InvoiceViewPage from "../modules/M4_BookingBilling/InvoiceViewPage";
+// Domain 4: Booking and Billing
+const InvoiceListPage = lazy(() => import("../pages/billing/InvoiceListPage"));
+const CreateInvoicePage = lazy(() => import("../pages/billing/CreateInvoicePage"));
+const InvoiceViewPage = lazy(() => import("../pages/billing/InvoiceViewPage"));
 
-// M5 - Inventory and Staff
-import InventoryPage from "../modules/M5_Inventory/InventoryPage";
-import StaffPage from "../modules/M5_Inventory/staff/StaffPage";
+// Domain 5: Inventory and Staff
+const InventoryPage = lazy(() => import("../pages/inventory/InventoryPage"));
+const StaffPage = lazy(() => import("../pages/staff/StaffPage"));
 
-// Placeholder for unfinished pages
-function PlaceholderPage({ title }: { title: string }) {
-  return (
-    <div className="p-8">
-      <h1 className="text-2xl font-semibold text-slate-900">
-        {title}
-      </h1>
-    </div>
-  );
-}
-
-const pages = [
-  { path: "mechanics", title: "Mechanic Management" },
-  { path: "reports", title: "Reports" },
-  { path: "notifications", title: "Notifications" },
-  { path: "settings", title: "Settings" },
+// Modules that are planned but not built yet
+const upcomingPages = [
+  { path: "mechanics", title: "Mechanic Management", description: "Manage mechanic details, specialisations and job assignments." },
+  { path: "reports", title: "Reports", description: "Revenue, service and mechanic performance reports for administrators." },
+  { path: "notifications", title: "Notifications", description: "Booking, job card and payment notifications in one place." },
+  { path: "settings", title: "Settings", description: "Configure service centre details, working hours and tax settings." },
 ];
 
 export default function AppRoutes() {
   return (
-    <Routes>
-      {/* M1 - PUBLIC AUTHENTICATION PAGES */}
-      <Route path="login" element={<AdminLoginPage />} />
-      <Route path="register" element={<RegisterPage />} />
-      <Route
-        path="forgot-password"
-        element={<ForgotPasswordPage />}
-      />
+    <Suspense fallback={<PageLoader />}>
+      <Routes>
+        {/* APP ENTRY: the login page is the first page users see */}
+        <Route index element={<Navigate to="/login" replace />} />
 
-      {/* ADMIN / STAFF LAYOUT */}
-      <Route element={<MainLayout />}>
-        {/* DEFAULT PAGE */}
-        <Route
-          index
-          element={<Navigate to="/dashboard" replace />}
-        />
-        {/* ADMIN LOGIN */}
-        <Route
-          path="/admin"
-         element={ <AdminLoginPage />}
-        />
+        {/* PUBLIC AUTHENTICATION PAGES */}
+        <Route path="login" element={<AdminLoginPage />} />
+        <Route path="admin" element={<Navigate to="/login" replace />} />
+        <Route path="register" element={<RegisterPage />} />
+        <Route path="forgot-password" element={<ForgotPasswordPage />} />
 
-        {/* M1 - PROFILE */}
-        <Route
-          path="profile"
-          element={<ProfilePage />}
-        />
+        {/* ADMIN / STAFF LAYOUT */}
+        <Route element={<MainLayout />}>
+          {/* DOMAIN 1 - PROFILE & VIDEO ASSIST */}
+          <Route path="profile" element={<ProfilePage />} />
+          <Route path="video-assistance" element={<VideoAssistancePage />} />
 
-        {/* M1 - VIDEO ASSISTANCE */}
-        <Route
-          path="video-assistance"
-          element={<VideoAssistancePage />}
-        />
+          {/* DOMAIN 2 - OPERATIONS */}
+          <Route path="dashboard" element={<DashboardPage />} />
+          <Route path="job-cards" element={<JobCardsPage />} />
+          <Route path="job-cards/:id" element={<JobCardDetailsPage />} />
+          <Route path="customers" element={<CustomersPage />} />
+          <Route path="customers/:id" element={<CustomerProfilePage />} />
 
-        {/* M2 - DASHBOARD */}
-        <Route
-          path="dashboard"
-          element={<DashboardPage />}
-        />
+          {/* DOMAIN 3 - SERVICE CATALOGUE */}
+          <Route path="categories" element={<CategoryList />} />
+          <Route path="services-packages" element={<ServicesPackages />} />
 
-        {/* M2 - JOB CARDS LIST */}
-        <Route
-          path="job-cards"
-          element={<JobCardsPage />}
-        />
+          {/* DOMAIN 4 - BILLING */}
+          <Route path="billing" element={<InvoiceListPage />} />
+          <Route path="billing/new" element={<CreateInvoicePage />} />
+          <Route path="billing/:invoiceId" element={<InvoiceViewPage />} />
 
-        {/* M2 - JOB CARD DETAILS */}
-        <Route
-          path="job-cards/:id"
-          element={<JobCardDetailsPage />}
-        />
+          {/* DOMAIN 5 - INVENTORY & STAFF */}
+          <Route path="inventory" element={<InventoryPage />} />
+          <Route path="staff" element={<StaffPage />} />
 
-        {/* M2 - CUSTOMERS LIST */}
-        <Route
-          path="customers"
-          element={<CustomersPage />}
-        />
+          {/* UPCOMING MODULES */}
+          {upcomingPages.map((page) => (
+            <Route
+              key={page.path}
+              path={page.path}
+              element={<ComingSoonPage title={page.title} description={page.description} />}
+            />
+          ))}
 
-        {/* M2 - CUSTOMER PROFILE */}
-        <Route
-          path="customers/:id"
-          element={<CustomerProfilePage />}
-        />
-
-        {/* M3 - CATEGORY MANAGEMENT */}
-        <Route
-          path="categories"
-          element={<CategoryList />}
-        />
-
-        {/* M3 - SERVICES AND PACKAGES */}
-        <Route
-          path="services-packages"
-          element={<ServicesPackages />}
-        />
-
-        {/* M4 - BILLING */}
-        <Route
-          path="billing"
-          element={<InvoiceListPage />}
-        />
-        <Route path="billing" element={<InvoiceListPage />} />
-        <Route path="billing/new" element={<CreateInvoicePage />} />
-        <Route path="billing/:invoiceId" element={<InvoiceViewPage />} />
-
-        {/* M5 - INVENTORY */}
-        <Route
-          path="inventory"
-          element={<InventoryPage />}
-        />
-
-        {/* M5 - STAFF */}
-        <Route
-          path="staff"
-          element={<StaffPage />}
-        />
-
-        {/* OTHER ADMIN PAGES */}
-        {pages.map((page) => (
-          <Route
-            key={page.path}
-            path={page.path}
-            element={<PlaceholderPage title={page.title} />}
-          />
-        ))}
-
-        {/* UNKNOWN ROUTES */}
-        <Route
-          path="*"
-          element={<Navigate to="/dashboard" replace />}
-        />
-      </Route>
-    </Routes>
+          {/* UNKNOWN ROUTES */}
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Routes>
+    </Suspense>
   );
 }
