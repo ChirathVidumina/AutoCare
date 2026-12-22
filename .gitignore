@@ -10,3 +10,15 @@ dist/
 
 .vscode/
 .DS_Store
+# Backend (Java / Maven)
+backend/target/
+*.class
+.idea/
+*.iml
+application-local.yml
+uploads/
+
+# Environment files
+.env
+.env.*
+!.env.example
