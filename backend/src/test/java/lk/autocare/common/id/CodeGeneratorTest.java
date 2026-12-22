@@ -33,6 +33,12 @@ class CodeGeneratorTest {
         assertThat(number(second)).isGreaterThan(number(first));
     }
 
+    @Test
+    void seedKeepsSequencesAheadOfSeededCodes() {
+        // The seed inserts JC-0143 to JC-0146 and moves the sequence to 146
+        assertThat(number(codes.next(CodeType.JOB_CARD))).isGreaterThan(146);
+    }
+
     private static int number(String code) {
         return Integer.parseInt(code.substring(code.indexOf('-') + 1));
     }
