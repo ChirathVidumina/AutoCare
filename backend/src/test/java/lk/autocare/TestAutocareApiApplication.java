@@ -1,4 +1,4 @@
-package lk.autocare.autocare_api;
+package lk.autocare;
 
 import org.springframework.boot.SpringApplication;
 
