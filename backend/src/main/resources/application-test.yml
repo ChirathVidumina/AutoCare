@@ -1,0 +1,6 @@
+# Used by every test with @ActiveProfiles("test").
+# The database comes from Testcontainers (@ServiceConnection), not from these settings.
+# The seed is included so CI also checks R__dev_seed.sql.
+spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/seed
