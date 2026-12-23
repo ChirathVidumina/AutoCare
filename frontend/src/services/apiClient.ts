@@ -9,6 +9,13 @@ import { responseInterceptor } from "../interceptors/responseInterceptor";
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || "/api";
 
+/** JSON for normal data; FormData is sent as it is, so the browser sets the multipart boundary. */
+function toBody(data: unknown): BodyInit | undefined {
+  if (data === undefined || data === null) return undefined;
+  if (data instanceof FormData) return data;
+  return JSON.stringify(data);
+}
+
 export interface RequestOptions extends RequestInit {
   params?: Record<string, string | number | boolean | undefined>;
 }
@@ -62,7 +69,7 @@ export const apiClient = {
     return this.request<T>(endpoint, {
       ...options,
       method: "POST",
-      body: data ? JSON.stringify(data) : undefined,
+      body: toBody(data),
     });
   },
 
@@ -70,11 +77,20 @@ export const apiClient = {
     return this.request<T>(endpoint, {
       ...options,
       method: "PUT",
-      body: data ? JSON.stringify(data) : undefined,
+      body: toBody(data),
     });
+  },
+
+  patch<T>(endpoint: string, data?: unknown, options?: RequestOptions): Promise<T> {
+    return this.request<T>(endpoint, { ...options, method: "PATCH", body: toBody(data) });
   },
 
   delete<T>(endpoint: string, options?: RequestOptions): Promise<T> {
     return this.request<T>(endpoint, { ...options, method: "DELETE" });
+  },
+
+  /** Upload files: pass a FormData with the file(s) and any extra fields. */
+  upload<T>(endpoint: string, form: FormData, options?: RequestOptions): Promise<T> {
+    return this.request<T>(endpoint, { ...options, method: "POST", body: form });
   },
 };

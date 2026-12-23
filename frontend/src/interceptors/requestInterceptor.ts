@@ -30,6 +30,15 @@ export function requestInterceptor(
     }
   }
 
+  // Spring Security CSRF: copy the XSRF-TOKEN cookie into the X-XSRF-TOKEN header on every
+  // changing request. The cookie is set by GET /api/auth/csrf (AuthContext calls it before login).
+  if (["POST", "PUT", "PATCH", "DELETE"].includes(method) && !headers.has("X-XSRF-TOKEN")) {
+    const token = readCookie("XSRF-TOKEN");
+    if (token) {
+      headers.set("X-XSRF-TOKEN", token);
+    }
+  }
+
   // Attach Trace ID for backend distributed tracing
   if (!headers.has("X-Trace-Id")) {
     const traceId = `tr-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 8)}`;
@@ -45,4 +54,9 @@ export function requestInterceptor(
       credentials: init.credentials || "include",
     },
   };
+}
+
+function readCookie(name: string): string | undefined {
+  const match = document.cookie.split("; ").find((c) => c.startsWith(`${name}=`));
+  return match ? decodeURIComponent(match.substring(name.length + 1)) : undefined;
 }
