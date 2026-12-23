@@ -83,3 +83,18 @@ Each module: `controller -> service -> repository`, with `dto/` records at the c
 - Pages start at 1: `?page=1&size=10`; lists return `PageResponse`.
 - Errors always return `{ status, message, data, traceId, timestamp }`.
 - VAT and service charge come from `CentreSettingsService`, never typed in code.
+
+## Security and sign-in (Member B)
+
+- **Session login, no JWT.** `POST /api/auth/login` checks the BCrypt password and stores the user in the HTTP session; the browser gets an HttpOnly `JSESSIONID` cookie. `GET /api/auth/me` returns the signed-in user; `POST /api/auth/logout` ends the session.
+- **Dev accounts** come from `R__dev_seed.sql`: `admin@autocare.lk` (ADMIN), `staff@autocare.lk` and `cashier@autocare.lk` (STAFF), `amila.r@gmail.com` (CUSTOMER). Password: `ChangeMe@2026`.
+- **CSRF.** Every POST, PUT, PATCH and DELETE needs the `X-XSRF-TOKEN` header. The React `apiClient` adds it from the `XSRF-TOKEN` cookie. In Postman, call `GET /api/auth/csrf` first and copy the cookie value into the header. In tests, add `.with(csrf())`.
+- **Who can call what** (`config/SecurityConfig`): `/api/users/**` ADMIN only; every other `/api/**` path ADMIN or STAFF; customers can only call `/api/auth/me` for now.
+- **Finer rules** go on the service or controller method:
+  - `@PreAuthorize("hasRole('ADMIN')")` for admin-only actions.
+  - `@PreAuthorize("hasAuthority('CUSTOMER_EDIT_REGISTERED')")` for a permission from `role_permission` (V001).
+- **The signed-in user in a controller:** `@AuthenticationPrincipal AppUserDetails me` gives `me.getUserId()`, `me.getFullName()` and `me.getRoleId()`.
+- **New login accounts** (M5 add staff, M1 customer sign-up): call `userService.createLocalAccount(email, rawPassword, UserType.STAFF, "STAFF")` inside your `@Transactional` method, then insert your own `staff` or `registered_customer` row with the returned `USR-` ID.
+- **Errors:** throw `NotFoundException` (404), `ConflictException` (409) or `BusinessRuleException` (422) with a message the user can read. `GlobalExceptionHandler` turns them into the standard JSON. Validation errors come back as `data: { field: message }`.
+- **Trace ID:** every response has an `X-Trace-Id` header; the same ID is in the error JSON and in each log line, so a failed request can be found in the log.
+- **Swagger:** http://localhost:8080/swagger-ui.html (sign in through the React app first, in the same browser).
