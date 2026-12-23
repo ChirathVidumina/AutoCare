@@ -1,0 +1,9 @@
+spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/seed
+    out-of-order: true
+
+autocare:
+  dev:
+    admin-email: ${DEV_ADMIN_EMAIL:admin@autocare.lk}
+    admin-password: ${DEV_ADMIN_PASSWORD:admin123}
