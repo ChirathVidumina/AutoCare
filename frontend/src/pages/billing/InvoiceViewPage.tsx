@@ -1,7 +1,12 @@
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Mail, Printer, Download, Car } from "lucide-react";
-import { invoices, calcTotals, formatMoney, formatDate } from "../../mocks/billingMockData";
+import { invoices, calcTotals } from "../../mocks/billingMockData";
 import StatusBadge from "../../components/booking-billing/StatusBadge";
+import AuditLine from "../../components/ui/AuditLine";
+import { ROUTES } from "../../constants/routes";
+import type { InvoiceItemType } from "../../types/billing";
+import { formatDate, formatMoney } from "../../utils/formatters";
+import { getInvoiceStatus } from "../../utils/invoiceRules";
 
 export default function InvoiceViewPage() {
   const { invoiceId } = useParams();
@@ -16,8 +21,26 @@ export default function InvoiceViewPage() {
     );
   }
 
-  const totals = calcTotals(invoice.items, invoice.taxRate, invoice.discount);
-  const isPaid = invoice.status === "Paid";
+  const totals = calcTotals(invoice.items, invoice.taxRate, invoice.discount, invoice.serviceCharge);
+  const status = getInvoiceStatus(invoice);
+  const isPaid = status === "Paid";
+  const isPackage = invoice.source === "Package purchase";
+
+  const totalOf = (type: InvoiceItemType) =>
+    invoice.items.filter((i) => i.type === type).reduce((sum, i) => sum + i.qty * i.unitPrice, 0);
+
+  // The rate is VAT_PERCENT from constants/operations, saved on the invoice when it was issued
+  const amountRows: [string, number][] = [
+    ...(isPackage
+      ? ([["Package price", totalOf("Package")]] as [string, number][])
+      : ([
+          ["Labour", totalOf("Service")],
+          ["Parts", totalOf("Part")],
+          ["Sub total", totals.subtotal],
+        ] as [string, number][])),
+    ["Service charge", totals.serviceCharge],
+    [`Tax (${invoice.taxRate}%)`, totals.tax],
+  ];
 
   return (
     <div className="p-6">
@@ -80,15 +103,30 @@ export default function InvoiceViewPage() {
             </div>
             <div className="text-right">
               <p className="text-xl font-bold">INVOICE</p>
-              <p className="text-sm"># {invoice.id}</p>
-              <p className="text-sm text-gray-400">Date: {formatDate(invoice.date)}</p>
-              <div className="mt-2">
-                <StatusBadge status={invoice.status} label={isPaid ? "Fully Paid" : invoice.status} />
+              <div className="mt-1">
+                <StatusBadge status={status} label={isPaid ? "Fully Paid" : status} />
               </div>
+              <dl className="mt-3 grid grid-cols-[auto_auto] justify-end gap-x-4 gap-y-1 text-sm">
+                <dt className="text-gray-400">Invoice number</dt>
+                <dd className="font-medium">{invoice.id}</dd>
+                <dt className="text-gray-400">Source</dt>
+                <dd>
+                  <Link
+                    to={invoice.jobCardId ? ROUTES.JOB_CARD_DETAILS(invoice.jobCardId) : ROUTES.SERVICES_PACKAGES}
+                    className="text-blue-700 hover:underline"
+                  >
+                    {invoice.source} {invoice.jobCardId ?? invoice.customerPackageId}
+                  </Link>
+                </dd>
+                <dt className="text-gray-400">Issue date</dt>
+                <dd>{formatDate(invoice.date)}</dd>
+                <dt className="text-gray-400">Due date</dt>
+                <dd>{formatDate(invoice.dueDate)}</dd>
+              </dl>
             </div>
           </div>
 
-          {/* Bill to + vehicle */}
+          {/* Bill to + vehicle or package */}
           <div className="mb-8 grid gap-6 border border-gray-300 p-6 md:grid-cols-2">
             <div>
               <h2 className="mb-3 text-lg font-semibold text-gray-500">Bill To</h2>
@@ -97,15 +135,25 @@ export default function InvoiceViewPage() {
               <p className="text-sm">{invoice.address}</p>
               <p className="text-sm">{invoice.email}</p>
             </div>
-            <div>
-              <h2 className="mb-3 text-lg font-semibold text-gray-500">Vehicle Information</h2>
-              <div className="grid grid-cols-2 gap-3 text-sm">
-                <div><p className="text-gray-400">Make &amp; Model</p><p>{invoice.vehicle}</p></div>
-                <div><p className="text-gray-400">Plate Number</p><p>{invoice.plate}</p></div>
-                {invoice.vin && <div><p className="text-gray-400">VIN</p><p>{invoice.vin}</p></div>}
-                {invoice.mileage && <div><p className="text-gray-400">Mileage In</p><p>{invoice.mileage}</p></div>}
+            {isPackage ? (
+              <div>
+                <h2 className="mb-3 text-lg font-semibold text-gray-500">Package Information</h2>
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div><p className="text-gray-400">Package</p><p>{invoice.items.map((i) => i.name).join(", ")}</p></div>
+                  <div><p className="text-gray-400">Purchase Number</p><p>{invoice.customerPackageId}</p></div>
+                </div>
               </div>
-            </div>
+            ) : (
+              <div>
+                <h2 className="mb-3 text-lg font-semibold text-gray-500">Vehicle Information</h2>
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div><p className="text-gray-400">Make &amp; Model</p><p>{invoice.vehicle}</p></div>
+                  <div><p className="text-gray-400">Plate Number</p><p>{invoice.plate}</p></div>
+                  {invoice.vin && <div><p className="text-gray-400">VIN</p><p>{invoice.vin}</p></div>}
+                  {invoice.mileage && <div><p className="text-gray-400">Mileage In</p><p>{invoice.mileage}</p></div>}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Items */}
@@ -133,7 +181,7 @@ export default function InvoiceViewPage() {
                           item.type === "Service" ? "bg-sky-100 text-sky-600" : "bg-gray-200 text-gray-600"
                         }`}
                       >
-                        {item.type === "Part" ? "Parts" : "Service"}
+                        {item.type === "Part" ? "Parts" : item.type}
                       </span>
                     </td>
                     <td className="py-3">{item.qty.toFixed(1)}</td>
@@ -155,8 +203,12 @@ export default function InvoiceViewPage() {
               </p>
             </div>
             <div className="w-full max-w-xs text-sm">
-              <div className="flex justify-between py-1 text-gray-500"><span>Sub total</span><span className="text-black">{formatMoney(totals.subtotal)}</span></div>
-              <div className="flex justify-between py-1 text-gray-500"><span>Sales Tax ({invoice.taxRate}%)</span><span className="text-black">{formatMoney(totals.tax)}</span></div>
+              {amountRows.map(([label, amount]) => (
+                <div key={label} className="flex justify-between py-1 text-gray-500">
+                  <span>{label}</span>
+                  <span className="text-black">{formatMoney(amount)}</span>
+                </div>
+              ))}
               <div className="flex justify-between py-1 text-gray-500"><span>Discount</span><span className="text-green-600">- {formatMoney(totals.discount)}</span></div>
               <div className="mt-3 flex items-center justify-between border-y border-gray-200 py-3">
                 <span className="text-lg">Total</span>
@@ -166,6 +218,14 @@ export default function InvoiceViewPage() {
           </div>
         </div>
       </div>
+
+      {/* Payments: placeholder until the payments feature is built */}
+      <section className="mx-auto mt-6 max-w-4xl rounded-lg border border-dashed border-gray-300 bg-white p-6 print:hidden">
+        <h2 className="text-lg font-semibold text-gray-500">Payments</h2>
+        <p className="mt-2 text-sm text-gray-400">Payment records will appear here in a later update.</p>
+      </section>
+
+      <AuditLine audit={invoice.audit} className="mx-auto mt-4 max-w-4xl print:hidden" />
     </div>
   );
 }

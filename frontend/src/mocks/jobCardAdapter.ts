@@ -1,10 +1,10 @@
 import type { JobCard as M2JobCard } from "../types/operations";
 import { jobCards as m2JobCards } from "./jobCardsData";
 import { getCustomerById, getVehicleById } from "./customersData";
-import type { JobCard, InvoiceItem } from "./billingMockData";
+import type { BillingJobCard, InvoiceItem } from "../types/billing";
 
 // Convert one M2 job card into the shape the billing page uses
-export function toBillingJobCard(j: M2JobCard): JobCard {
+export function toBillingJobCard(j: M2JobCard): BillingJobCard {
   const customer = getCustomerById(j.customerId);
   const vehicle = getVehicleById(j.vehicleId);
 
@@ -41,10 +41,10 @@ export function toBillingJobCard(j: M2JobCard): JobCard {
 }
 
 // Job cards that can still be billed (hide Invoiced and Cancelled ones)
-export function getBillingJobCards(): JobCard[] {
+export function getBillingJobCards(): BillingJobCard[] {
   return m2JobCards
     .filter((j) => j.status !== "Invoiced" && j.status !== "Cancelled")
     .map(toBillingJobCard);
 }
 
-export const billingJobCards: JobCard[] = getBillingJobCards();
+export const billingJobCards: BillingJobCard[] = getBillingJobCards();
