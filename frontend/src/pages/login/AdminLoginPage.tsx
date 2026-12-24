@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import useAuth from "../../hooks/useAuth";
 import loginCarImage from "../../assets/images/login-car.jpg";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
 
@@ -10,11 +11,19 @@ export default function AdminLoginPage() {
     password: "",
     error: "",
     isLoading: false,
+    rememberMe: false,
   });
 
   const navigate = useNavigate();
+  const location = useLocation();
+  const { user, login } = useAuth();
+  // Go back to the page the user wanted before being sent to /login
+  const goTo = (location.state as { from?: string } | null)?.from ?? "/dashboard";
 
-  const handleLogin = (e: React.FormEvent) => {
+  // Already signed in (for example after a refresh): skip the login page
+  if (user) return <Navigate to={goTo} replace />;
+
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
 
     // 1. Basic Form Validation
@@ -25,20 +34,18 @@ export default function AdminLoginPage() {
 
     setFormState((prev) => ({ ...prev, isLoading: true, error: "" }));
 
-    // 2. Mock API Request (1.5 seconds delay)
-    setTimeout(() => {
-      if (formState.email === "admin@autocare.com" && formState.password === "admin123") {
-        // Mock Success State -> Redirect to Dashboard
-        navigate("/dashboard");
-      } else {
-        // Mock Error State
-        setFormState((prev) => ({
-          ...prev,
-          isLoading: false,
-          error: "Invalid email or password. Try admin@autocare.com / admin123",
-        }));
-      }
-    }, 1500);
+    // 2. Real sign-in: the server checks the password and starts a session
+    try {
+      await login(formState.email.trim(), formState.password, formState.rememberMe);
+      navigate(goTo, { replace: true });
+    } catch (err) {
+      // The server's message, e.g. "Email or password is incorrect."
+      const message =
+        (err as { status?: number; message?: string }).status === 0
+          ? "Can't reach the server. Please check that the backend is running."
+          : (err as { message?: string }).message ?? "Could not sign in. Please try again.";
+      setFormState((prev) => ({ ...prev, isLoading: false, error: message }));
+    }
   };
 
   return (
@@ -126,7 +133,11 @@ export default function AdminLoginPage() {
             {/* Remember Me & Forgot Password */}
             <div className="flex items-center justify-between text-xs sm:text-sm pt-1">
               <label className="flex items-center gap-2 text-slate-400 cursor-pointer select-none">
-                <input type="checkbox" className="h-4 w-4 rounded border-slate-300 text-[#133585] focus:ring-[#133585]" />
+                <input
+                  type="checkbox"
+                  checked={formState.rememberMe}
+                  onChange={(e) => setFormState((prev) => ({ ...prev, rememberMe: e.target.checked }))}
+                  className="h-4 w-4 rounded border-slate-300 text-[#133585] focus:ring-[#133585]" />
                 <span>Remember me</span>
               </label>
               <button type="button" className="text-slate-400 hover:text-[#133585] transition-colors">

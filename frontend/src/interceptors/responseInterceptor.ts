@@ -3,6 +3,9 @@
  * Centralizes standard response processing, error normalization, and status code handling.
  */
 
+/** Fired on window when any API call (except /auth/...) gets 401. */
+export const AUTH_UNAUTHORIZED_EVENT = "auth:unauthorized";
+
 export interface ApiError {
   status: number;
   message: string;
@@ -46,6 +49,11 @@ export async function responseInterceptor<T>(response: Response): Promise<T> {
     case 401:
       // Unauthorized: Session expired or invalid
       console.warn("[HTTP 401] Unauthorized: Session expired or login required.");
+      // Session expired: tell AuthContext to sign the user out and show the login page.
+      // Not for /auth/ calls: a failed login and the first /auth/me check handle 401 themselves.
+      if (!response.url.includes("/auth/")) {
+        window.dispatchEvent(new Event(AUTH_UNAUTHORIZED_EVENT));
+      }
       break;
     case 403:
       // Forbidden: Role lacks permission
