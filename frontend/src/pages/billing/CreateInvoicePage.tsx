@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Banknote, CreditCard, Landmark, Trash2, X, Printer, Save } from "lucide-react";
-import {
-  calcTotals, formatMoney, nextInvoiceId, addInvoice,
-  type JobCard, type InvoiceItem, type PaymentMethod, type InvoiceStatus,
-} from "../../mocks/billingMockData";
+import { SERVICE_CHARGE, VAT_PERCENT } from "../../constants/operations";
+import { calcTotals, nextInvoiceId, addInvoice } from "../../mocks/billingMockData";
 import { billingJobCards } from "../../mocks/jobCardAdapter";
+import type { BillingJobCard, InvoiceItem, InvoiceStatus, PaymentMethod } from "../../types/billing";
 import { toISODateString } from "../../utils/date";
+import { formatDate, formatMoney } from "../../utils/formatters";
 
-const TAX_RATE = 18;
+const MOCK_LOGGED_IN_STAFF = "Kasun Perera";
+
 type Discount = { kind: "flat" | "percent"; value: number };
 
 const methods = [
@@ -24,7 +25,7 @@ export default function CreateInvoicePage() {
 
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
-  const [jobCard, setJobCard] = useState<JobCard | null>(null);
+  const [jobCard, setJobCard] = useState<BillingJobCard | null>(null);
   const [items, setItems] = useState<InvoiceItem[]>([]);
   const [method, setMethod] = useState<PaymentMethod>("Cash");
   const [discountInput, setDiscountInput] = useState("");
@@ -33,13 +34,13 @@ export default function CreateInvoicePage() {
 
   const subtotal = items.reduce((s, i) => s + i.qty * i.unitPrice, 0);
   const discountAmount = discount.kind === "percent" ? (subtotal * discount.value) / 100 : discount.value;
-  const totals = calcTotals(items, TAX_RATE, discountAmount);
+  const totals = calcTotals(items, VAT_PERCENT, discountAmount, SERVICE_CHARGE);
 
   const results = billingJobCards.filter((j) =>
     `${j.id} ${j.plate}`.toLowerCase().includes(query.toLowerCase())
   );
 
-  const selectJob = (j: JobCard) => {
+  const selectJob = (j: BillingJobCard) => {
     setJobCard(j);
     setItems(j.items.map((i) => ({ ...i })));
     setQuery(j.id);
@@ -81,8 +82,10 @@ export default function CreateInvoicePage() {
     }
     const due = new Date(today);
     due.setDate(due.getDate() + 7);
-    addInvoice({
+    const saved = addInvoice({
       id: invoiceId,
+      source: "Job card",
+      jobCardId: jobCard.id,
       customer: jobCard.customer,
       phone: jobCard.phone,
       email: jobCard.email,
@@ -93,10 +96,16 @@ export default function CreateInvoicePage() {
       dueDate: toISODateString(due),
       status,
       paymentMethod: method,
-      taxRate: TAX_RATE,
+      taxRate: VAT_PERCENT,
+      serviceCharge: SERVICE_CHARGE,
       discount: totals.discount,
       items,
+      audit: { createdBy: MOCK_LOGGED_IN_STAFF, createdAt: toISODateString(today) },
     });
+    if (!saved) {
+      setError(`Job card ${jobCard.id} already has an invoice.`);
+      return;
+    }
     navigate(`/billing/${invoiceId}`);
   };
 
@@ -123,7 +132,7 @@ export default function CreateInvoicePage() {
           <div className="border-l border-gray-300 pl-6">
             <p className="text-sm text-gray-400">Date</p>
             <p className="text-lg font-semibold">
-              {today.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" })}
+              {formatDate(toISODateString(today))}
             </p>
           </div>
         </div>
@@ -280,7 +289,8 @@ export default function CreateInvoicePage() {
 
         <div className="rounded-xl bg-blue-900 p-6 text-white">
           <div className="flex justify-between py-2 text-lg"><span>Subtotal</span><span>{formatMoney(totals.subtotal)}</span></div>
-          <div className="flex justify-between py-2 text-lg"><span>Tax (GST {TAX_RATE}%)</span><span>{formatMoney(totals.tax)}</span></div>
+          <div className="flex justify-between py-2 text-lg"><span>Service charge</span><span>{formatMoney(totals.serviceCharge)}</span></div>
+          <div className="flex justify-between py-2 text-lg"><span>VAT ({VAT_PERCENT}%)</span><span>{formatMoney(totals.tax)}</span></div>
           <div className="flex justify-between py-2 text-lg text-rose-300"><span>Discount</span><span>- {formatMoney(totals.discount)}</span></div>
           <div className="mt-4 border-t border-blue-700 pt-4">
             <p className="text-sm font-medium tracking-wide">GRAND TOTAL</p>

@@ -15,8 +15,9 @@ export const billingService = {
     return apiClient.get<Invoice>(`billing/invoices/${id}`);
   },
 
-  async createInvoice(data: Partial<Invoice>): Promise<Invoice> {
-    return apiClient.post<Invoice>("billing/invoices", data);
+  /** The server works out the amounts, so only the job card ID is sent. */
+  async createInvoiceFromJobCard(jobCardId: string): Promise<Invoice> {
+    return apiClient.post<Invoice>("billing/invoices", { jobCardId });
   },
 
   async updateInvoiceStatus(id: string, status: Invoice["status"]): Promise<Invoice> {
