@@ -11,6 +11,7 @@ public enum CodeType {
     PACKAGE("PKG", "package_seq"),
     CUSTOMER_PACKAGE("CPK", "customer_package_seq"),
     INVENTORY_ITEM("IT", "inventory_item_seq"),
+    STOCK_MOVEMENT("SM", "stock_movement_seq"), // V500
     BOOKING("BKG", "booking_seq"),
     JOB_CARD("JC", "job_card_seq"),
     INVOICE("INV", "invoice_seq"),
