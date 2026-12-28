@@ -34,6 +34,9 @@ export const ROUTES = {
   STAFF_PROFILE: (id: string) => `/staff/${id}`,
 
   MECHANICS: "/mechanics",
+  NEW_MECHANIC: "/mechanics/new",
+  MECHANIC_PROFILE: (id: string) => `/mechanics/${id}`,
+  EDIT_MECHANIC: (id: string) => `/mechanics/${id}/edit`,
   REPORTS: "/reports",
   NOTIFICATIONS: "/notifications",
   SETTINGS: "/settings",
