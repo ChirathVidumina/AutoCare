@@ -8,6 +8,7 @@ export const ROUTES = {
   ADMIN_LOGIN: "/admin",
   REGISTER: "/register",
   FORGOT_PASSWORD: "/forgot-password",
+  SET_PASSWORD: "/set-password", // ?token=... from the invite email (M2-15)
   PROFILE: "/profile",
   VIDEO_ASSISTANCE: "/video-assistance",
 

@@ -1,11 +1,14 @@
+import type { ReactNode } from "react";
 import type { Customer } from "../../types/operations";
 import { formatDate, formatPhone } from "../../utils/formatters";
 
 export interface ContactDetailsCardProps {
   customer: Customer;
+  /** The App account box for walk-ins (M2-15), shown under the details. */
+  appAccount?: ReactNode;
 }
 
-export default function ContactDetailsCard({ customer }: ContactDetailsCardProps) {
+export default function ContactDetailsCard({ customer, appAccount }: ContactDetailsCardProps) {
   const isRegistered = customer.type === "Registered";
 
   const rows: [string, string][] = [
@@ -33,6 +36,8 @@ export default function ContactDetailsCard({ customer }: ContactDetailsCardProps
           </div>
         ))}
       </dl>
+
+      {appAccount && <div className="px-5 pb-5">{appAccount}</div>}
 
       {isRegistered && (
         <div className="border-t border-slate-100 px-5 py-3.5">

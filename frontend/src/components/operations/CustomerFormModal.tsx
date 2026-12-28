@@ -363,7 +363,9 @@ export default function CustomerFormModal({
           emailHelper={
             isRegistered
               ? "From the customer's account"
-              : "For invoices and reminders. Not a login."
+              : isEdit
+                ? "For invoices and reminders. For app access, use Invite to app."
+                : "For invoices and reminders. Not a login."
           }
           onChange={(field, value) => dispatch({ type: "SET_FIELD", field, value })}
           onNavigateProfile={onClose}
