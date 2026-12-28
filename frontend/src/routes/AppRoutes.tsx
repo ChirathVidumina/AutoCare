@@ -35,6 +35,9 @@ const InvoiceViewPage = lazy(() => import("../pages/billing/InvoiceViewPage"));
 
 // Domain 5: Inventory and Staff
 const InventoryPage = lazy(() => import("../pages/inventory/InventoryPage"));
+const StockMovementsPage = lazy(() => import("../pages/inventory/StockMovementsPage"));
+const RecordMovementPage = lazy(() => import("../pages/inventory/RecordMovementPage"));
+const LowStockAlertsPage = lazy(() => import("../pages/inventory/LowStockAlertsPage"));
 const StaffPage = lazy(() => import("../pages/staff/StaffPage"));
 
 // Modules that are planned but not built yet
@@ -84,6 +87,9 @@ export default function AppRoutes() {
 
             {/* DOMAIN 5 - INVENTORY & STAFF */}
             <Route path="inventory" element={<InventoryPage />} />
+            <Route path="inventory/movements" element={<StockMovementsPage />} />
+            <Route path="inventory/movements/new" element={<RecordMovementPage />} />
+            <Route path="inventory/low-stock" element={<LowStockAlertsPage />} />
             {/* Admin only */}
             <Route element={<RequireAuth roles={["ADMIN"]} />}>
               <Route path="staff" element={<StaffPage />} />

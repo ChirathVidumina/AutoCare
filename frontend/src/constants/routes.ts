@@ -26,6 +26,9 @@ export const ROUTES = {
   INVOICE_DETAILS: (id: string) => `/billing/${id}`,
 
   INVENTORY: "/inventory",
+  STOCK_MOVEMENTS: "/inventory/movements",
+  RECORD_MOVEMENT: "/inventory/movements/new",
+  LOW_STOCK_ALERTS: "/inventory/low-stock",
   STAFF: "/staff",
 
   MECHANICS: "/mechanics",

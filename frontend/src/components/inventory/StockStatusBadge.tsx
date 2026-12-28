@@ -6,22 +6,23 @@ type StockStatusBadgeProps = {
 };
 
 const badgeStyles: Record<StockStatus, string> = {
-  "in-stock": "bg-green-100 text-green-700",
-  "low-stock": "bg-yellow-100 text-yellow-700",
-  "out-of-stock": "bg-red-100 text-red-600",
+  "in-stock": "bg-[#dcfce7] text-[#15803d]",
+  "low-stock": "bg-[#fef3c7] text-[#a16207]",
+  "out-of-stock": "bg-[#fde2e2] text-[#c62828]",
 };
 
 const badgeLabels: Record<StockStatus, string> = {
-  "in-stock": "In Stock",
-  "low-stock": "Low Stock",
-  "out-of-stock": "Out Of Stock",
+  "in-stock": "In stock",
+  "low-stock": "Low stock",
+  "out-of-stock": "Out of stock",
 };
 
 export default function StockStatusBadge({ status }: StockStatusBadgeProps) {
   return (
     <span
-      className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-medium ${badgeStyles[status]}`}
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${badgeStyles[status]}`}
     >
+      <span aria-hidden="true" className="h-1 w-1 rounded-full bg-current" />
       {badgeLabels[status]}
     </span>
   );
