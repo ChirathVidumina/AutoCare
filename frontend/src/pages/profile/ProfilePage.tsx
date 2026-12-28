@@ -1,7 +1,10 @@
+import { useNavigate } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
 
 export default function ProfilePage() {
-  const { userRole, logout } = useAuth();
+  const { user, userRole, logout } = useAuth();
+  const navigate = useNavigate();
+  const initial = (user?.name ?? "?").charAt(0).toUpperCase();
 
   return (
     <div className="p-6 md:p-10 w-full max-w-4xl mx-auto font-sans">
@@ -11,11 +14,11 @@ export default function ProfilePage() {
         {/* Profile Header */}
         <div className="p-8 flex flex-col md:flex-row items-center gap-6 bg-slate-50 border-b border-slate-200">
           <div className="w-24 h-24 bg-[#133585] rounded-full flex items-center justify-center text-white text-3xl font-bold shadow-md">
-            A
+            {initial}
           </div>
           <div className="text-center md:text-left">
-            <h2 className="text-2xl font-bold text-slate-800">Admin User</h2>
-            <p className="text-slate-500 font-medium">admin@autocare.com</p>
+            <h2 className="text-2xl font-bold text-slate-800">{user?.name}</h2>
+            <p className="text-slate-500 font-medium">{user?.email}</p>
             <div className="mt-3 inline-block px-4 py-1 bg-blue-100 text-[#133585] text-xs font-bold rounded-full uppercase tracking-widest">
               Role: {userRole || "GUEST"}
             </div>
@@ -77,9 +80,9 @@ export default function ProfilePage() {
         {/* Footer Actions */}
         <div className="p-6 bg-slate-50 border-t border-slate-200 flex justify-end">
           <button
-            onClick={() => {
-              logout();
-              alert("Mock Logout Triggered! In real app, this clears token and redirects to /login.");
+            onClick={async () => {
+              await logout();
+              navigate("/login", { replace: true });
             }}
             className="px-5 py-2.5 bg-white border border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300 font-semibold text-sm rounded-xl transition-colors shadow-sm"
           >

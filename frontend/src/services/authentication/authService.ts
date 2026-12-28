@@ -8,6 +8,13 @@ import type { LoginCredentials, RegisterFormData, UserProfile } from "../../type
 
 export const authService = {
   /**
+   * Makes Spring Security set the XSRF-TOKEN cookie. Call once before login.
+   */
+  async getCsrfToken(): Promise<void> {
+    await apiClient.get<unknown>("auth/csrf");
+  },
+
+  /**
    * Log in user and establish session cookie.
    */
   async login(credentials: LoginCredentials): Promise<{ user: UserProfile }> {

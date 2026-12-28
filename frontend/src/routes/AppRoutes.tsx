@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 
 import MainLayout from "../components/layout/MainLayout";
+import RequireAuth from "../components/auth/RequireAuth";
 import PageLoader from "../components/ui/PageLoader";
 import ComingSoonPage from "../pages/coming-soon/ComingSoonPage";
 import NotFoundPage from "../pages/not-found/NotFoundPage";
@@ -56,43 +57,48 @@ export default function AppRoutes() {
         <Route path="register" element={<RegisterPage />} />
         <Route path="forgot-password" element={<ForgotPasswordPage />} />
 
-        {/* ADMIN / STAFF LAYOUT */}
-        <Route element={<MainLayout />}>
-          {/* DOMAIN 1 - PROFILE & VIDEO ASSIST */}
-          <Route path="profile" element={<ProfilePage />} />
-          <Route path="video-assistance" element={<VideoAssistancePage />} />
+        {/* ADMIN / STAFF LAYOUT: sign-in required */}
+        <Route element={<RequireAuth roles={["ADMIN", "STAFF"]} />}>
+          <Route element={<MainLayout />}>
+            {/* DOMAIN 1 - PROFILE & VIDEO ASSIST */}
+            <Route path="profile" element={<ProfilePage />} />
+            <Route path="video-assistance" element={<VideoAssistancePage />} />
 
-          {/* DOMAIN 2 - OPERATIONS */}
-          <Route path="dashboard" element={<DashboardPage />} />
-          <Route path="job-cards" element={<JobCardsPage />} />
-          <Route path="job-cards/:id" element={<JobCardDetailsPage />} />
-          <Route path="customers" element={<CustomersPage />} />
-          <Route path="customers/:id" element={<CustomerProfilePage />} />
+            {/* DOMAIN 2 - OPERATIONS */}
+            <Route path="dashboard" element={<DashboardPage />} />
+            <Route path="job-cards" element={<JobCardsPage />} />
+            <Route path="job-cards/:id" element={<JobCardDetailsPage />} />
+            <Route path="customers" element={<CustomersPage />} />
+            <Route path="customers/:id" element={<CustomerProfilePage />} />
 
-          {/* DOMAIN 3 - SERVICE CATALOGUE */}
-          <Route path="categories" element={<CategoryList />} />
-          <Route path="services-packages" element={<ServicesPackages />} />
+            {/* DOMAIN 3 - SERVICE CATALOGUE */}
+            <Route path="categories" element={<CategoryList />} />
+            <Route path="services-packages" element={<ServicesPackages />} />
 
-          {/* DOMAIN 4 - BILLING */}
-          <Route path="billing" element={<InvoiceListPage />} />
-          <Route path="billing/new" element={<CreateInvoicePage />} />
-          <Route path="billing/:invoiceId" element={<InvoiceViewPage />} />
+            {/* DOMAIN 4 - BILLING */}
+            <Route path="billing" element={<InvoiceListPage />} />
+            <Route path="billing/new" element={<CreateInvoicePage />} />
+            <Route path="billing/:invoiceId" element={<InvoiceViewPage />} />
 
-          {/* DOMAIN 5 - INVENTORY & STAFF */}
-          <Route path="inventory" element={<InventoryPage />} />
-          <Route path="staff" element={<StaffPage />} />
+            {/* DOMAIN 5 - INVENTORY & STAFF */}
+            <Route path="inventory" element={<InventoryPage />} />
+            {/* Admin only */}
+            <Route element={<RequireAuth roles={["ADMIN"]} />}>
+              <Route path="staff" element={<StaffPage />} />
+            </Route>
 
-          {/* UPCOMING MODULES */}
-          {upcomingPages.map((page) => (
-            <Route
-              key={page.path}
-              path={page.path}
-              element={<ComingSoonPage title={page.title} description={page.description} />}
-            />
-          ))}
+            {/* UPCOMING MODULES */}
+            {upcomingPages.map((page) => (
+              <Route
+                key={page.path}
+                path={page.path}
+                element={<ComingSoonPage title={page.title} description={page.description} />}
+              />
+            ))}
 
-          {/* UNKNOWN ROUTES */}
-          <Route path="*" element={<NotFoundPage />} />
+            {/* UNKNOWN ROUTES */}
+            <Route path="*" element={<NotFoundPage />} />
+          </Route>
         </Route>
       </Routes>
     </Suspense>

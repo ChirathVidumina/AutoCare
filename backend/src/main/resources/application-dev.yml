@@ -1,0 +1,9 @@
+# Default profile on laptops: adds the sample data in db/seed (dev accounts included).
+spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/seed
+    out-of-order: true  # lets a late V00x file run after V2xx files on a dev database
+
+logging:
+  level:
+    lk.autocare: DEBUG

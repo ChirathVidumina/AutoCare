@@ -1,144 +1,179 @@
-export type InvoiceStatus = "Paid" | "Pending" | "Overdue" | "Draft";
-export type ItemType = "Service" | "Part";
-export type PaymentMethod = "Cash" | "Card" | "Bank";
+import { INVOICE_DUE_DAYS, SERVICE_CHARGE, VAT_PERCENT } from "../constants/operations";
+import type { Invoice, InvoiceItem, InvoiceStatus } from "../types/billing";
+import type { AuditInfo, JobCard } from "../types/operations";
+import { toISODateString } from "../utils/date";
+import { fullName } from "../utils/formatters";
+import { canCreateInvoice } from "../utils/jobCardRules";
+import { getCustomerById, getVehicleById } from "./customersData";
+import { toBillingJobCard } from "./jobCardAdapter";
+import { getJobCardById, updateJobCard } from "./jobCardsData";
 
-export interface InvoiceItem {
-  name: string;
-  type: ItemType;
-  qty: number;
-  unitPrice: number;
-  note?: string;
-}
-
-export interface Invoice {
-  id: string;
-  customer: string;
-  phone: string;
-  email: string;
-  address: string;
-  vehicle: string;
-  plate: string;
-  vin?: string;
-  mileage?: string;
-  date: string; // YYYY-MM-DD
-  dueDate: string;
-  status: InvoiceStatus;
-  paymentMethod: PaymentMethod;
-  taxRate: number; // percent
-  discount: number; // flat Rs amount
-  items: InvoiceItem[];
-}
-
-export interface JobCard {
-  id: string;
-  customer: string;
-  phone: string;
-  email: string;
-  address: string;
-  vehicle: string;
-  plate: string;
-  items: InvoiceItem[];
-}
-
-export function calcTotals(items: InvoiceItem[], taxRate: number, discount: number) {
+/**
+ * Same rule as the job card totals:
+ * tax = taxRate % of (subtotal + serviceCharge), rounded to 2 decimals
+ */
+export function calcTotals(
+  items: InvoiceItem[],
+  taxRate: number,
+  discount: number,
+  serviceCharge: number
+) {
   const subtotal = items.reduce((sum, i) => sum + i.qty * i.unitPrice, 0);
-  const tax = (subtotal * taxRate) / 100;
-  const appliedDiscount = Math.min(discount, subtotal + tax);
-  return { subtotal, tax, discount: appliedDiscount, total: subtotal + tax - appliedDiscount };
+  const tax = Math.round((subtotal + serviceCharge) * taxRate) / 100;
+  const beforeDiscount = subtotal + serviceCharge + tax;
+  const appliedDiscount = Math.min(discount, beforeDiscount);
+  return {
+    subtotal,
+    serviceCharge,
+    tax,
+    discount: appliedDiscount,
+    total: beforeDiscount - appliedDiscount,
+  };
 }
 
-export const formatMoney = (n: number) =>
-  `Rs. ${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+function dueDateFor(issueDate: string): string {
+  const due = new Date(`${issueDate}T00:00:00`);
+  due.setDate(due.getDate() + INVOICE_DUE_DAYS);
+  return toISODateString(due);
+}
 
-export const formatDate = (iso: string) =>
-  new Date(iso + "T00:00:00").toLocaleDateString("en-US", {
-    month: "short",
-    day: "2-digit",
-    year: "numeric",
-  });
+/** Labour and parts become the invoice lines, so the total equals the job card total. */
+function buildJobCardInvoice(
+  job: JobCard,
+  id: string,
+  date: string,
+  status: InvoiceStatus,
+  audit: AuditInfo
+): Invoice {
+  return {
+    ...toBillingJobCard(job),
+    id,
+    source: "Job card",
+    jobCardId: job.id,
+    vin: getVehicleById(job.vehicleId)?.vin,
+    mileage: `${job.mileageKm.toLocaleString("en-LK")} km`,
+    date,
+    dueDate: dueDateFor(date),
+    status,
+    taxRate: VAT_PERCENT,
+    serviceCharge: SERVICE_CHARGE,
+    discount: 0,
+    audit,
+  };
+}
 
-export const jobCards: JobCard[] = [
-  {
-    id: "JOB-7721", customer: "James Perera", phone: "+94 774221598", email: "james@gmail.com",
-    address: "Colombo 05", vehicle: "Tesla Model 3", plate: "EV-992-TX",
-    items: [
-      { name: "Full Synthetic Oil Change", type: "Service", qty: 1, unitPrice: 2500, note: "Premium 0W-30 Synthetic Oil + OEM Filter" },
-      { name: "Brake Pad Replacement (Front)", type: "Part", qty: 2, unitPrice: 3900, note: "Ceramic pads for high-performance braking" },
-      { name: "Tire Rotation & Balancing", type: "Service", qty: 1, unitPrice: 4580, note: "Rotation, balancing and pressure check" },
-    ],
-  },
-  {
-    id: "JOB-7722", customer: "Janath Kariyawasam", phone: "+94 787645199", email: "janath@gmail.com",
-    address: "Kalugala, Madalla", vehicle: "2021 BMW M3 Sedan", plate: "CAL 992-K",
-    items: [
-      { name: "Brake System Labor", type: "Service", qty: 2, unitPrice: 1500, note: "Installation, bleeding, and testing" },
-      { name: "Multi-Point Safety Inspection", type: "Service", qty: 1, unitPrice: 3000, note: "Tire pressure, fluids, and suspension check" },
-    ],
-  },
-  {
-    id: "JOB-7723", customer: "Nimal Perera", phone: "077 123 4567", email: "nimal@gmail.com",
-    address: "Galle Road, Matara", vehicle: "Toyota Axio", plate: "CAB-1234",
-    items: [
-      { name: "Full Service", type: "Service", qty: 1, unitPrice: 15000 },
-      { name: "Oil Filter", type: "Part", qty: 1, unitPrice: 2500 },
-    ],
-  },
-];
+// ----- Sample invoices, built from the M2 mock data so amounts always match -----
 
+const sampleAudit = (createdOn: string, updatedOn: string): AuditInfo => ({
+  createdBy: "Ruwan Silva",
+  createdAt: `${createdOn}T10:00:00`,
+  updatedBy: "Nimali Fernando",
+  updatedAt: `${updatedOn}T15:00:00`,
+});
+
+function sampleJobCardInvoice(
+  id: string,
+  jobCardId: string,
+  date: string,
+  status: InvoiceStatus,
+  updatedOn: string
+): Invoice {
+  const job = getJobCardById(jobCardId);
+  if (!job) throw new Error(`Sample invoice ${id}: job card ${jobCardId} not found`);
+  return buildJobCardInvoice(job, id, date, status, sampleAudit(date, updatedOn));
+}
+
+function samplePackageInvoice(
+  id: string,
+  customerPackageId: string,
+  customerId: string,
+  date: string,
+  status: InvoiceStatus,
+  updatedOn: string
+): Invoice {
+  const customer = getCustomerById(customerId);
+
+  return {
+    id,
+    source: "Package purchase",
+    customerPackageId,
+    customer: customer ? fullName(customer.firstName, customer.lastName) : customerId,
+    phone: customer?.phone ?? "",
+    email: customer?.email ?? "",
+    address: [customer?.street, customer?.city].filter(Boolean).join(", "),
+    date,
+    dueDate: dueDateFor(date),
+    status,
+    taxRate: VAT_PERCENT,
+    serviceCharge: 0, // the service charge is per job card
+    discount: 0,
+    audit: sampleAudit(date, updatedOn),
+    items: [
+      {
+        name: "Annual Care Pack",
+        type: "Package",
+        qty: 1,
+        unitPrice: 39900,
+        note: "Two full services and two alignments in one year",
+      },
+    ],
+  };
+}
+
+// Newest first
 export const invoices: Invoice[] = [
-  {
-    id: "INV-1001", customer: "Nimal Perera", phone: "077 123 4567", email: "nimal@gmail.com",
-    address: "Galle Road, Matara", vehicle: "Toyota Axio", plate: "CAB-1234", vin: "NZE141-1234567", mileage: "45,200 km",
-    date: "2026-10-01", dueDate: "2026-10-08", status: "Paid", paymentMethod: "Card", taxRate: 18, discount: 1000,
-    items: [
-      { name: "Full Service", type: "Service", qty: 1, unitPrice: 15000, note: "Engine oil, filters and fluid top-up" },
-      { name: "Oil Filter", type: "Part", qty: 1, unitPrice: 2500 },
-      { name: "Engine Oil (1L)", type: "Part", qty: 4, unitPrice: 1500 },
-    ],
-  },
-  {
-    id: "INV-1002", customer: "Kasun Silva", phone: "071 234 5678", email: "kasun@gmail.com",
-    address: "Kandy Road, Kegalle", vehicle: "Suzuki Wagon R", plate: "KY-5678",
-    date: "2026-10-05", dueDate: "2026-10-12", status: "Pending", paymentMethod: "Cash", taxRate: 18, discount: 0,
-    items: [
-      { name: "Wheel Alignment", type: "Service", qty: 1, unitPrice: 6500 },
-      { name: "Brake Pads (set)", type: "Part", qty: 1, unitPrice: 9000 },
-    ],
-  },
-  {
-    id: "INV-1003", customer: "Amali Fernando", phone: "076 345 6789", email: "amali@gmail.com",
-    address: "Negombo", vehicle: "Honda Vezel", plate: "WP-9012",
-    date: "2026-10-08", dueDate: "2026-10-15", status: "Overdue", paymentMethod: "Bank", taxRate: 18, discount: 2000,
-    items: [
-      { name: "Engine Diagnostics", type: "Service", qty: 1, unitPrice: 8000 },
-      { name: "Spark Plugs", type: "Part", qty: 4, unitPrice: 2200 },
-      { name: "Battery", type: "Part", qty: 1, unitPrice: 22000 },
-    ],
-  },
-  {
-    id: "INV-1004", customer: "Ruwan Jayasinghe", phone: "070 456 7890", email: "ruwan@gmail.com",
-    address: "Galle", vehicle: "Nissan Leaf", plate: "CBA-3456",
-    date: "2026-10-12", dueDate: "2026-10-19", status: "Paid", paymentMethod: "Cash", taxRate: 18, discount: 0,
-    items: [
-      { name: "Interior Cleaning", type: "Service", qty: 1, unitPrice: 5000 },
-      { name: "Air Freshener", type: "Part", qty: 2, unitPrice: 750 },
-    ],
-  },
-  {
-    id: "INV-1005", customer: "Dilani Wickrama", phone: "075 567 8901", email: "dilani@gmail.com",
-    address: "Matara", vehicle: "Toyota Prius", plate: "SP-7890",
-    date: "2026-10-15", dueDate: "2026-10-22", status: "Pending", paymentMethod: "Card", taxRate: 18, discount: 1500,
-    items: [
-      { name: "Tyre Replacement", type: "Service", qty: 1, unitPrice: 4000 },
-      { name: "Tyre 195/65R15", type: "Part", qty: 4, unitPrice: 6500 },
-    ],
-  },
+  samplePackageInvoice("INV-1008", "CPK-0003", "CUS-0005", "2026-12-24", "Draft", "2026-12-24"),
+  samplePackageInvoice("INV-1007", "CPK-0002", "CUS-0007", "2026-12-22", "Pending", "2026-12-23"),
+  sampleJobCardInvoice("INV-1006", "JC-0141", "2026-12-12", "Paid", "2026-12-15"),
+  sampleJobCardInvoice("INV-1005", "JC-0138", "2026-12-12", "Pending", "2026-12-14"),
+  sampleJobCardInvoice("INV-1004", "JC-0135", "2026-12-10", "Paid", "2026-12-11"),
+  sampleJobCardInvoice("INV-1003", "JC-0112", "2026-11-02", "Pending", "2026-11-03"),
+  samplePackageInvoice("INV-1002", "CPK-0001", "CUS-0003", "2026-10-14", "Paid", "2026-10-16"),
+  sampleJobCardInvoice("INV-1001", "JC-0061", "2026-05-05", "Paid", "2026-05-08"),
 ];
 
 export function nextInvoiceId() {
   return `INV-${1000 + invoices.length + 1}`;
 }
 
-export function addInvoice(invoice: Invoice) {
+export function getInvoiceByJobCard(jobCardId: string): Invoice | undefined {
+  return invoices.find((i) => i.jobCardId === jobCardId);
+}
+
+/** Saves the invoice. Returns false when its job card already has one. */
+export function addInvoice(invoice: Invoice): boolean {
+  if (invoice.jobCardId && getInvoiceByJobCard(invoice.jobCardId)) return false;
   invoices.unshift(invoice);
+  return true;
+}
+
+/**
+ * TEMPORARY: in-memory version of the future "create invoice from job card" endpoint.
+ * Creates the invoice and marks the job card Invoiced together.
+ * Returns the existing invoice if there is one, or undefined if the job is not Completed.
+ */
+export function createInvoiceFromJobCard(
+  jobCardId: string,
+  createdBy: string
+): Invoice | undefined {
+  const existing = getInvoiceByJobCard(jobCardId);
+  if (existing) return existing;
+
+  const job = getJobCardById(jobCardId);
+  if (!job || !canCreateInvoice(job)) return undefined;
+
+  const now = new Date();
+  const today = toISODateString(now);
+  const timestamp = `${today}T${now.toTimeString().slice(0, 8)}`; // local time, like the issue date
+  const invoice = buildJobCardInvoice(job, nextInvoiceId(), today, "Pending", {
+    createdBy,
+    createdAt: timestamp,
+  });
+  addInvoice(invoice);
+  updateJobCard({
+    ...job,
+    status: "Invoiced",
+    audit: { ...job.audit, updatedBy: createdBy, updatedAt: timestamp },
+  });
+  return invoice;
 }

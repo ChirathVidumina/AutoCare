@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { createInvoiceFromJobCard, getInvoiceByJobCard } from "../../mocks/billingMockData";
 import { getCustomerById, getVehicleById } from "../../mocks/customersData";
 import {
   getJobCardById,
@@ -186,6 +187,7 @@ function JobCardDetailsContent({ initialJob }: { initialJob: JobCard }) {
   const customer = getCustomerById(job.customerId);
   const vehicle = getVehicleById(job.vehicleId);
   const totals = getJobCardTotals(job);
+  const invoice = getInvoiceByJobCard(job.id);
 
   useEffect(() => {
     if (searchParams.get("print") === "1") {
@@ -199,6 +201,11 @@ function JobCardDetailsContent({ initialJob }: { initialJob: JobCard }) {
     dispatch({ type: "SAVE" });
     setSavedMessage(true);
     setTimeout(() => setSavedMessage(false), 2500);
+  };
+
+  const handleGenerateInvoice = () => {
+    const created = createInvoiceFromJobCard(job.id, MOCK_LOGGED_IN_STAFF);
+    if (created) navigate(`/billing/${created.id}`);
   };
 
   const handleTaskStatusChange = (task: JobTask, nextStatus: TaskStatus) => {
@@ -305,8 +312,9 @@ function JobCardDetailsContent({ initialJob }: { initialJob: JobCard }) {
           <CostSummary totals={totals} />
           <JobActions
             job={job}
+            invoiceId={invoice?.id}
             onComplete={() => dispatch({ type: "COMPLETE" })}
-            onCreateInvoice={() => navigate(`/billing/new?jobCard=${job.id}`)}
+            onGenerateInvoice={handleGenerateInvoice}
           />
         </div>
       </div>
