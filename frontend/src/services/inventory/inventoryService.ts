@@ -4,7 +4,11 @@
  */
 
 import { apiClient } from "../apiClient";
-import type { InventoryItem } from "../../types/inventory";
+import type {
+  InventoryItem,
+  NewStockMovement,
+  StockMovement,
+} from "../../types/inventory";
 import type { StaffMember } from "../../types/staff";
 
 export const inventoryService = {
@@ -21,8 +25,17 @@ export const inventoryService = {
     return apiClient.put<InventoryItem>(`inventory/items/${id}`, data);
   },
 
-  async deleteItem(id: string): Promise<void> {
+  async archiveItem(id: string): Promise<void> {
     return apiClient.delete<void>(`inventory/items/${id}`);
+  },
+
+  // Stock Movements
+  async getStockMovements(): Promise<StockMovement[]> {
+    return apiClient.get<StockMovement[]>("inventory/movements");
+  },
+
+  async recordStockMovement(data: NewStockMovement): Promise<StockMovement> {
+    return apiClient.post<StockMovement>("inventory/movements", data);
   },
 
   // Staff
