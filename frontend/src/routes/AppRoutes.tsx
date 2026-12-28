@@ -38,6 +38,9 @@ const StockMovementsPage = lazy(() => import("../pages/inventory/StockMovementsP
 const RecordMovementPage = lazy(() => import("../pages/inventory/RecordMovementPage"));
 const LowStockAlertsPage = lazy(() => import("../pages/inventory/LowStockAlertsPage"));
 const StaffPage = lazy(() => import("../pages/staff/StaffPage"));
+const AddStaffPage = lazy(() => import("../pages/staff/AddStaffPage"));
+const RolesPermissionsPage = lazy(() => import("../pages/staff/RolesPermissionsPage"));
+const StaffProfilePage = lazy(() => import("../pages/staff/StaffProfilePage"));
 
 // Modules that are planned but not built yet
 const upcomingPages = [
@@ -91,6 +94,9 @@ export default function AppRoutes() {
             {/* Admin only */}
             <Route element={<RequireAuth roles={["ADMIN"]} />}>
               <Route path="staff" element={<StaffPage />} />
+              <Route path="staff/new" element={<AddStaffPage />} />
+              <Route path="staff/roles" element={<RolesPermissionsPage />} />
+              <Route path="staff/:id" element={<StaffProfilePage />} />
             </Route>
 
             {/* UPCOMING MODULES */}

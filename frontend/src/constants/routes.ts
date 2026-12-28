@@ -29,6 +29,9 @@ export const ROUTES = {
   RECORD_MOVEMENT: "/inventory/movements/new",
   LOW_STOCK_ALERTS: "/inventory/low-stock",
   STAFF: "/staff",
+  NEW_STAFF: "/staff/new",
+  STAFF_ROLES: "/staff/roles",
+  STAFF_PROFILE: (id: string) => `/staff/${id}`,
 
   MECHANICS: "/mechanics",
   REPORTS: "/reports",
