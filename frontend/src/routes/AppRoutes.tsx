@@ -13,6 +13,7 @@ import NotFoundPage from "../pages/not-found/NotFoundPage";
 const AdminLoginPage = lazy(() => import("../pages/login/AdminLoginPage"));
 const RegisterPage = lazy(() => import("../pages/register/RegisterPage"));
 const ForgotPasswordPage = lazy(() => import("../pages/forgot-password/ForgotPasswordPage"));
+const SetPasswordPage = lazy(() => import("../pages/set-password/SetPasswordPage")); // M2-15 invite link
 const ProfilePage = lazy(() => import("../pages/profile/ProfilePage"));
 const VideoAssistancePage = lazy(() => import("../pages/video-assistance/VideoAssistancePage"));
 
@@ -56,6 +57,7 @@ export default function AppRoutes() {
         <Route path="admin" element={<Navigate to="/login" replace />} />
         <Route path="register" element={<RegisterPage />} />
         <Route path="forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="set-password" element={<SetPasswordPage />} />
 
         {/* ADMIN / STAFF LAYOUT: sign-in required */}
         <Route element={<RequireAuth roles={["ADMIN", "STAFF"]} />}>

@@ -37,6 +37,12 @@ logging:
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%X{traceId:-}] [%thread] %logger{36} - %msg%n"
 
+app:
+  # Where the React app runs. Invite emails link to <frontend-url>/set-password?token=...
+  frontend-url: ${FRONTEND_URL:http://localhost:5173}
+  invite:
+    valid-hours: 48  # how long an "Invite to app" link works (M2-15)
+
 springdoc:
   swagger-ui:
     path: /swagger-ui.html

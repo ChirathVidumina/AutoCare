@@ -10,8 +10,10 @@ import {
   getJobCardsByVehicle,
   getJobCardTotals,
 } from "../../mocks/jobCardsData";
-import type { Vehicle } from "../../types/operations";
+import type { InviteStatus, Vehicle } from "../../types/operations";
+import AppAccountPanel from "../../components/customers/AppAccountPanel";
 import ContactDetailsCard from "../../components/customers/ContactDetailsCard";
+import InviteToAppModal from "../../components/customers/InviteToAppModal";
 import ProfileHeader from "../../components/customers/ProfileHeader";
 import ProfileStats from "../../components/customers/ProfileStats";
 import ServiceHistoryTable from "../../components/customers/ServiceHistoryTable";
@@ -20,6 +22,9 @@ import CustomerFormModal from "../../components/operations/CustomerFormModal";
 import VehicleFormModal from "../../components/operations/VehicleFormModal";
 import AuditLine from "../../components/ui/AuditLine";
 import CreateJobCardModal from "../../components/operations/CreateJobCardModal";
+import Toast from "../../components/ui/Toast";
+import useCustomerInvite from "../../hooks/useCustomerInvite";
+import { formatInviteDateTime } from "../../utils/inviteDates";
 import "../job-cards/jobCardPrint.css";
 
 type VehicleModalState =
@@ -33,6 +38,10 @@ export default function CustomerProfilePage() {
   const [editingProfile, setEditingProfile] = useState(false);
   const [vehicleModal, setVehicleModal] = useState<VehicleModalState>(null);
   const [jobCardVehicle, setJobCardVehicle] = useState<Vehicle | "any" | null>(null);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [toast, setToast] = useState<{ title: string; detail: string } | null>(null);
+  // App account status from the backend (M2-15). Hooks must run before the early return below.
+  const invite = useCustomerInvite(id);
 
   const customer = getCustomerById(id);
 
@@ -66,6 +75,16 @@ export default function CustomerProfilePage() {
 
   const lastVisit = jobs[0]?.audit.createdAt ?? null;
 
+  const isWalkIn = customer.type === "Walk-in";
+  const handleInviteSent = (status: InviteStatus) => {
+    invite.setStatus(status);
+    setInviteOpen(false);
+    setToast({
+      title: "Invite sent",
+      detail: `We emailed ${status.email} a link to set a password. It works until ${formatInviteDateTime(status.expiresAt)}.`,
+    });
+  };
+
   return (
     <div className="min-h-full bg-[#f5f7fb] p-6 sm:p-8">
       <ProfileHeader
@@ -73,6 +92,8 @@ export default function CustomerProfilePage() {
         onEditProfile={() => setEditingProfile(true)}
         onNewJobCard={() => setJobCardVehicle("any")}
         onPrint={() => window.print()}
+        inviteState={isWalkIn ? invite.status?.state ?? null : null}
+        onInvite={isWalkIn ? () => setInviteOpen(true) : undefined}
       />
 
       <ProfileStats
@@ -84,7 +105,12 @@ export default function CustomerProfilePage() {
 
       <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
         <div className="xl:col-span-1">
-          <ContactDetailsCard customer={customer} />
+          <ContactDetailsCard
+            customer={customer}
+            appAccount={
+              isWalkIn ? <AppAccountPanel status={invite.status} error={invite.error} /> : undefined
+            }
+          />
         </div>
 
         <div className="space-y-6 xl:col-span-2">
@@ -156,6 +182,20 @@ export default function CustomerProfilePage() {
             setVersion((v) => v + 1);
           }}
         />
+      )}
+
+      {inviteOpen && invite.status && (
+        <InviteToAppModal
+          customer={customer}
+          defaultEmail={invite.status.email ?? customer.email ?? ""}
+          resend={invite.status.state === "INVITED" || invite.status.state === "EXPIRED"}
+          onClose={() => setInviteOpen(false)}
+          onSent={handleInviteSent}
+        />
+      )}
+
+      {toast && (
+        <Toast title={toast.title} detail={toast.detail} onClose={() => setToast(null)} />
       )}
 
       {jobCardVehicle !== null && (

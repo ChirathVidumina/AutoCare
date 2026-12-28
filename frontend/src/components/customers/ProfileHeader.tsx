@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
-import { ArrowLeft, Pencil, Plus, Printer } from "lucide-react";
-import type { Customer } from "../../types/operations";
+import { ArrowLeft, Mail, Pencil, Plus, Printer } from "lucide-react";
+import type { Customer, InviteState } from "../../types/operations";
 import { formatDate, fullName, initials } from "../../utils/formatters";
 import Badge, { badgeToneFor } from "../ui/Badge";
 
@@ -9,6 +9,9 @@ export interface ProfileHeaderProps {
   onEditProfile: () => void;
   onNewJobCard: () => void;
   onPrint: () => void;
+  /** Walk-ins only (M2-15). null while loading: no invite button yet. */
+  inviteState?: InviteState | null;
+  onInvite?: () => void;
 }
 
 export default function ProfileHeader({
@@ -16,10 +19,14 @@ export default function ProfileHeader({
   onEditProfile,
   onNewJobCard,
   onPrint,
+  inviteState = null,
+  onInvite,
 }: ProfileHeaderProps) {
   const name = fullName(customer.firstName, customer.lastName);
   const isRegistered = customer.type === "Registered";
   const dateLabel = isRegistered ? "Registered on" : "Added on";
+  const inviteSent = inviteState === "INVITED" || inviteState === "EXPIRED";
+  const showInvite = !isRegistered && onInvite && (inviteState === "NONE" || inviteSent);
 
   return (
     <div>
@@ -44,6 +51,11 @@ export default function ProfileHeader({
               <Badge tone={badgeToneFor(customer.type)} dot>
                 {customer.type}
               </Badge>
+              {inviteState === "INVITED" && (
+                <Badge tone="amber" dot>
+                  Invited
+                </Badge>
+              )}
               {isRegistered && customer.accountActive && (
                 <Badge tone="green" dot>
                   Account active
@@ -57,6 +69,16 @@ export default function ProfileHeader({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5 print:hidden">
+          {showInvite && (
+            <button
+              type="button"
+              onClick={onInvite}
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-[#1e3a8a] hover:bg-slate-50"
+            >
+              <Mail size={16} aria-hidden="true" />
+              {inviteSent ? "Resend invite" : "Invite to app"}
+            </button>
+          )}
           <button
             type="button"
             onClick={onPrint}

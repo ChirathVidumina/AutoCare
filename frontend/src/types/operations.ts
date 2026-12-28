@@ -142,3 +142,28 @@ export interface PendingJob {
   mechanic: string;
   timeRemaining: string;
 }
+// App account invites (M2-15): GET/POST /api/operations/customers/{id}/invite
+
+/** NONE: never invited · INVITED: link sent · EXPIRED: link too old · ACTIVE: has an account */
+export type InviteState = "NONE" | "INVITED" | "EXPIRED" | "ACTIVE";
+
+export interface InviteStatus {
+  state: InviteState;
+  email: string | null;
+  sentAt: string | null; // ISO date-time (UTC)
+  expiresAt: string | null; // ISO date-time (UTC)
+  invitedBy: string | null; // "Nimali Fernando"
+}
+
+/** POST /api/auth/invite/check: shown on the set-password page */
+export interface InvitePreview {
+  firstName: string;
+  email: string;
+  expiresAt: string;
+}
+
+/** POST /api/auth/invite/accept */
+export interface AcceptInviteResult {
+  email: string;
+  message: string;
+}

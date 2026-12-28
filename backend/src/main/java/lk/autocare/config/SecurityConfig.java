@@ -39,7 +39,9 @@ public class SecurityConfig {
                                 "/api/auth/login",
                                 "/api/auth/register", // M1
                                 "/api/auth/forgot-password", // M1
-                                "/api/auth/reset-password") // M1
+                                "/api/auth/reset-password", // M1
+                                "/api/auth/invite/check", // M2-15 set-password page
+                                "/api/auth/invite/accept") // M2-15
                         .permitAll()
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**")
                         .permitAll()
