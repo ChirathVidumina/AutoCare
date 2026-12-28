@@ -81,4 +81,36 @@ public class UserService {
                         userId, normalised, passwordEncoder.encode(rawPassword), userType, roleId));
         return userId;
     }
+
+    /** Changes the login side of a staff member: email, ADMIN or STAFF, and account status. */
+    @Transactional
+    public void updateStaffLogin(
+            String userId, String email, String roleId, AccountStatus status) {
+        String normalised = AppUser.normaliseEmail(email);
+        if (users.existsByEmailAndUserIdNot(normalised, userId)) {
+            throw new ConflictException("An account with the email " + normalised + " already exists.");
+        }
+        AppUser user = find(userId);
+        user.changeLogin(normalised, roleId);
+        user.changeStatus(status);
+    }
+
+    /** Sets a new temporary password; the old one stops working. */
+    @Transactional
+    public void resetPassword(String userId, String rawPassword) {
+        find(userId).changePasswordHash(passwordEncoder.encode(rawPassword));
+    }
+
+    /** Archives the login, so the person can't sign in and the email can be used again. */
+    @Transactional
+    public void archiveAccount(String userId) {
+        AppUser user = find(userId);
+        user.changeStatus(AccountStatus.DISABLED);
+        user.markDeleted();
+    }
+
+    private AppUser find(String userId) {
+        return users.findById(userId)
+                .orElseThrow(() -> new NotFoundException("User " + userId + " was not found."));
+    }
 }

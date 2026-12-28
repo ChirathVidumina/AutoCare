@@ -184,3 +184,10 @@ SELECT setval('job_card_seq', GREATEST((SELECT last_value FROM job_card_seq), 14
 SELECT setval('invoice_seq', GREATEST((SELECT last_value FROM invoice_seq), 2));
 SELECT setval('payment_seq', GREATEST((SELECT last_value FROM payment_seq), 2));
 SELECT setval('review_seq', GREATEST((SELECT last_value FROM review_seq), 1));
+
+-- ---------- M5: staff system roles and mechanic specialization (V501, V502) ----------
+UPDATE staff SET system_role = 'ADMINISTRATOR'   WHERE user_id = 'USR-0001' AND system_role IS NULL;
+UPDATE staff SET system_role = 'SERVICE_ADVISOR' WHERE user_id = 'USR-0002' AND system_role IS NULL;
+UPDATE staff SET system_role = 'CASHIER'         WHERE user_id = 'USR-0003' AND system_role IS NULL;
+UPDATE mechanic SET specialization = 'Auto Electrician'
+WHERE mechanic_id = 'MEC-0003' AND specialization = 'Electrical';

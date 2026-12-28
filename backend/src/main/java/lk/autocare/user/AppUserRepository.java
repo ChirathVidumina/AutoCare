@@ -11,6 +11,8 @@ public interface AppUserRepository extends JpaRepository<AppUser, String> {
     /** Archived accounts are skipped (@SQLRestriction), like the unique index in V002. */
     boolean existsByEmail(String email);
 
+    boolean existsByEmailAndUserIdNot(String email, String userId);
+
     /**
      * Saves the login time without touching updated_by / updated_at: signing in is not an edit.
      */
