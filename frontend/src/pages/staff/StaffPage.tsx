@@ -1,290 +1,257 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Plus, Search, ShieldCheck, UserCheck, UserPlus, Users } from "lucide-react";
+import { mockStaff } from "../../mocks/staffMockData";
 import {
-  Eye,
-  Pencil,
-  Plus,
-  ShieldCheck,
-  Trash2,
-  TrendingUp,
-  UserCheck,
-  UserPlus,
-  UserRound,
-} from "lucide-react";
-import ArchiveItemDialog from "../../components/inventory/ArchiveItemDialog";
-import StaffStatusBadge from "../../components/staff/StaffStatusBadge";
-import Pagination from "../../components/ui/Pagination";
-import SearchInput from "../../components/ui/SearchInput";
-import StatCard from "../../components/ui/StatCard";
-import { ROUTES } from "../../constants/routes";
-import useStaff from "../../hooks/useStaff";
-import { archiveStaffMember } from "../../mocks/staffStore";
-import { SYSTEM_ROLES, type StaffMember } from "../../types/staff";
-import { formatDate, formatPhone, fullName, initials } from "../../utils/formatters";
-import {
-  formatLastLogin,
-  isLastActiveAdmin,
-  joinedThisMonth,
-  joinedThisQuarter,
-  matchesStaff,
-} from "../../utils/staffRules";
+  formatJoinedDate,
+  getInitials,
+  isJoinedThisMonth,
+} from "../../types/staff";
+import type { StaffMember } from "../../types/staff";
 
-const PAGE_SIZE = 7;
+// Builds unique filter options starting with "All"
+function buildOptions(values: string[]): string[] {
+  return ["All", ...Array.from(new Set(values))];
+}
 
 const selectClass =
-  "rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-[#111827] outline-none focus:border-blue-700 focus:ring-1 focus:ring-blue-700";
+  "rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-blue-700";
 
-const footerText = "text-sm font-medium text-[#6b7280]";
-
-/** Staff overview (A09.01) with the archive dialog (A09.08). */
 export default function StaffPage() {
-  const { staff: allStaff } = useStaff();
-  const staff = allStaff.filter((member) => !member.archived);
+  // State: staff list and structured filter criteria
+  const [staff] = useState<StaffMember[]>(mockStaff);
+  const [filters, setFilters] = useState({
+    searchText: "",
+    department: "All",
+    systemRole: "All",
+    status: "All",
+  });
 
-  const [searchText, setSearchText] = useState("");
-  const [role, setRole] = useState("all");
-  const [status, setStatus] = useState("all");
-  const [page, setPage] = useState(1);
-  const [archiveTarget, setArchiveTarget] = useState<StaffMember | null>(null);
+  // Summary card metrics calculated from staff list
+  const totalStaff = staff.length;
+  const activeCount = staff.filter((s) => s.status === "active").length;
+  const inactiveCount = totalStaff - activeCount;
+  const adminCount = staff.filter((s) => s.systemRole === "Administrator").length;
+  const newThisMonth = staff.filter((s) => isJoinedThisMonth(s.joinedDate)).length;
 
-  // Summary card values
-  const activeCount = staff.filter((member) => member.status === "active").length;
-  const adminCount = staff.filter((member) => member.systemRole === "Administrator").length;
-  const quarterCount = staff.filter((member) => joinedThisQuarter(member.joinedDate)).length;
-  const newThisMonth = staff
-    .map((member) => member.joinedDate)
-    .filter((date) => joinedThisMonth(date))
-    .sort();
-  const latestJoined = newThisMonth.at(-1);
+  // Dropdown options
+  const departmentOptions = buildOptions(staff.map((s) => s.department));
+  const roleOptions = buildOptions(staff.map((s) => s.systemRole));
 
-  const visibleStaff = staff.filter(
-    (member) =>
-      matchesStaff(member, searchText) &&
-      (role === "all" || member.systemRole === role) &&
-      (status === "all" || member.status === status)
-  );
-  const totalPages = Math.max(1, Math.ceil(visibleStaff.length / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
-  const pageStaff = visibleStaff.slice(
-    (currentPage - 1) * PAGE_SIZE,
-    currentPage * PAGE_SIZE
-  );
-
-  // Every filter change goes back to the first page
-  function changeFilter(setter: (value: string) => void) {
-    return (value: string) => {
-      setter(value);
-      setPage(1);
-    };
-  }
-
-  function handleArchive() {
-    if (archiveTarget) archiveStaffMember(archiveTarget.id);
-    setArchiveTarget(null);
-  }
+  // Filter staff list according to search keyword and selected criteria
+  const keyword = filters.searchText.trim().toLowerCase();
+  const phoneKeyword = keyword.replace(/\s/g, "");
+  const filteredStaff = staff.filter((s) => {
+    const matchesSearch =
+      s.name.toLowerCase().includes(keyword) ||
+      s.email.toLowerCase().includes(keyword) ||
+      s.phone.replace(/\s/g, "").includes(phoneKeyword);
+    const matchesDepartment = filters.department === "All" || s.department === filters.department;
+    const matchesRole = filters.systemRole === "All" || s.systemRole === filters.systemRole;
+    const matchesStatus = filters.status === "All" || s.status === filters.status;
+    return matchesSearch && matchesDepartment && matchesRole && matchesStatus;
+  });
 
   return (
-    <div className="min-h-full bg-[#f5f7fb] p-6 sm:p-8">
+    <div className="p-8">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-xl font-semibold text-[#111827]">Staff Overview</h1>
-          <p className="mt-0.5 text-sm text-[#566174]">
+          <h1 className="text-2xl font-semibold text-slate-900">Staff Overview</h1>
+          <p className="text-sm text-slate-500">
             Manage employees, their roles and system access
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <Link
-            to={ROUTES.STAFF_ROLES}
-            className="rounded-lg border border-[#d1d5db] bg-white px-5 py-3 text-sm font-semibold text-[#1e3a8a] hover:bg-slate-50"
-          >
-            Roles &amp; Permissions
-          </Link>
-          <Link
-            to={ROUTES.NEW_STAFF}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#1e3a8a] px-5 py-3 text-sm font-semibold text-white hover:bg-[#172e6e]"
-          >
-            <Plus size={18} aria-hidden="true" />
-            Add New Employee
-          </Link>
-        </div>
+        {/* Add form action button */}
+        <button
+          type="button"
+          className="flex items-center gap-2 rounded-lg bg-blue-900 px-5 py-3 text-sm font-medium text-white hover:bg-blue-800"
+        >
+          <Plus size={18} />
+          Add New Employee
+        </button>
       </div>
 
       {/* Summary cards */}
-      <div className="mt-6 grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="Total Staff"
-          value={staff.length}
-          icon={<UserRound size={20} />}
-          footer={
-            quarterCount > 0 ? (
-              <p className="flex items-center gap-2 text-sm font-semibold text-[#15803d]">
-                <TrendingUp size={18} aria-hidden="true" />+{quarterCount} this quarter
-              </p>
-            ) : (
-              <p className={footerText}>No one joined this quarter</p>
-            )
-          }
-        />
-        <StatCard
-          label="Active Accounts"
-          value={activeCount}
-          icon={<UserCheck size={20} />}
-          footer={<p className={footerText}>{staff.length - activeCount} inactive</p>}
-        />
-        <StatCard
-          label="Administrators"
-          value={adminCount}
-          icon={<ShieldCheck size={20} />}
-          footer={<p className={footerText}>Full system access</p>}
-        />
-        <StatCard
-          label="New This Month"
-          value={newThisMonth.length}
-          icon={<UserPlus size={20} />}
-          footer={
-            <p className={footerText}>
-              {latestJoined ? `Joined ${formatDate(latestJoined)}` : "No one joined yet"}
-            </p>
-          }
-        />
+      <div className="mt-6 grid gap-6 md:grid-cols-2 xl:grid-cols-4">
+        <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5">
+          <div>
+            <p className="text-sm text-slate-500">Total Staff</p>
+            <p className="text-2xl font-semibold text-slate-900">{totalStaff}</p>
+            <p className="text-xs text-slate-500">All employees</p>
+          </div>
+          <Users className="text-yellow-500" />
+        </div>
+
+        <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5">
+          <div>
+            <p className="text-sm text-slate-500">Active Accounts</p>
+            <p className="text-2xl font-semibold text-slate-900">{activeCount}</p>
+            <p className="text-xs text-slate-500">{inactiveCount} inactive</p>
+          </div>
+          <UserCheck className="text-green-600" />
+        </div>
+
+        <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5">
+          <div>
+            <p className="text-sm text-slate-500">Administrators</p>
+            <p className="text-2xl font-semibold text-slate-900">{adminCount}</p>
+            <p className="text-xs text-red-500">Full system access</p>
+          </div>
+          <ShieldCheck className="text-blue-700" />
+        </div>
+
+        <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5">
+          <div>
+            <p className="text-sm text-slate-500">New This Month</p>
+            <p className="text-2xl font-semibold text-slate-900">{newThisMonth}</p>
+            <p className="text-xs text-slate-500">Joined this month</p>
+          </div>
+          <UserPlus className="text-yellow-500" />
+        </div>
       </div>
 
-      {/* Search and filters */}
+      {/* Search + filters */}
       <div className="mt-8 flex flex-wrap items-center gap-4">
-        <SearchInput
-          value={searchText}
-          onChange={changeFilter(setSearchText)}
-          placeholder="Search name, email or phone number"
-          className="min-w-56 sm:max-w-md"
-        />
-        <select
-          aria-label="Filter by system role"
-          value={role}
-          onChange={(e) => changeFilter(setRole)(e.target.value)}
-          className={selectClass}
-        >
-          <option value="all">System role: All</option>
-          {SYSTEM_ROLES.map((name) => (
-            <option key={name} value={name}>
-              {name}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Filter by status"
-          value={status}
-          onChange={(e) => changeFilter(setStatus)(e.target.value)}
-          className={selectClass}
-        >
-          <option value="all">Status: All</option>
-          <option value="active">Active</option>
-          <option value="inactive">Inactive</option>
-        </select>
+        <div className="relative min-w-64 flex-1">
+          <Search
+            size={18}
+            className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
+          />
+          <input
+            type="text"
+            value={filters.searchText}
+            onChange={(e) => setFilters((prev) => ({ ...prev, searchText: e.target.value }))}
+            placeholder="Search name, email or phone number"
+            className="w-full rounded-lg border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm outline-none focus:border-blue-700"
+          />
+        </div>
+
+        <label className="flex items-center gap-2 text-sm text-slate-500">
+          Department
+          <select
+            className={selectClass}
+            value={filters.department}
+            onChange={(e) => setFilters((prev) => ({ ...prev, department: e.target.value }))}
+          >
+            {departmentOptions.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="flex items-center gap-2 text-sm text-slate-500">
+          System role
+          <select
+            className={selectClass}
+            value={filters.systemRole}
+            onChange={(e) => setFilters((prev) => ({ ...prev, systemRole: e.target.value }))}
+          >
+            {roleOptions.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label className="flex items-center gap-2 text-sm text-slate-500">
+          Status
+          <select
+            className={selectClass}
+            value={filters.status}
+            onChange={(e) => setFilters((prev) => ({ ...prev, status: e.target.value }))}
+          >
+            <option value="All">All</option>
+            <option value="active">Active</option>
+            <option value="inactive">Inactive</option>
+          </select>
+        </label>
       </div>
 
       {/* Staff table */}
-      <div className="mt-6 overflow-x-auto rounded-xl border border-slate-300 bg-white">
-        <table className="w-full min-w-[1080px] text-left text-sm text-[#111827]">
-          <thead className="text-[#6b7280]">
+      <div className="mt-6 overflow-x-auto rounded-lg border border-slate-200 bg-white">
+        <table className="w-full text-left text-sm">
+          <thead className="text-slate-500">
             <tr>
-              {[
-                "Staff ID",
-                "Name",
-                "Job title",
-                "System Role",
-                "Phone",
-                "Joined",
-                "Status",
-                "Last Login",
-                "Actions",
-              ].map((heading) => (
-                <th key={heading} scope="col" className="px-3 py-4 font-semibold">
-                  {heading}
-                </th>
-              ))}
+              <th className="px-4 py-3 font-medium">Staff ID</th>
+              <th className="px-4 py-3 font-medium">Name</th>
+              <th className="px-4 py-3 font-medium">Job Role</th>
+              <th className="px-4 py-3 font-medium">Department</th>
+              <th className="px-4 py-3 font-medium">System Role</th>
+              <th className="px-4 py-3 font-medium">Phone</th>
+              <th className="px-4 py-3 font-medium">Joined</th>
+              <th className="px-4 py-3 font-medium">Status</th>
+              <th className="px-4 py-3 font-medium">Last Login</th>
+              <th className="px-4 py-3 font-medium">Actions</th>
             </tr>
           </thead>
           <tbody>
-            {pageStaff.map((member) => {
-              const name = fullName(member.firstName, member.lastName);
-              const isAdmin = member.systemRole === "Administrator";
-              const lastAdmin = isLastActiveAdmin(member, staff);
-              return (
-                <tr key={member.id} className="border-t border-slate-200">
-                  <td className="whitespace-nowrap px-3 py-3">{member.id}</td>
-                  <td className="px-3 py-3">
-                    <div className="flex items-center gap-2.5">
-                      <span
-                        aria-hidden="true"
-                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold ${
-                          isAdmin ? "bg-[#facc15] text-[#1e3a8a]" : "bg-slate-200 text-slate-600"
-                        }`}
-                      >
-                        {initials(name)}
-                      </span>
-                      <div>
-                        <p className="whitespace-nowrap font-medium">{name}</p>
-                        <p className="text-xs text-[#6b7280]">{member.email}</p>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-3 py-3">{member.jobTitle}</td>
-                  <td className="px-3 py-3">
+            {filteredStaff.map((member) => (
+              <tr key={member.id} className="border-t border-slate-200">
+                <td className="px-4 py-4">{member.id}</td>
+                <td className="px-4 py-4">
+                  <div className="flex items-center gap-3">
                     <span
-                      className={`inline-flex whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-semibold ${
-                        isAdmin ? "bg-[#d5daea] text-[#1e3a8a]" : "bg-slate-100 text-slate-600"
+                      className={`flex h-9 w-9 items-center justify-center rounded-full text-xs font-semibold ${
+                        member.systemRole === "Administrator"
+                          ? "bg-yellow-400 text-slate-900"
+                          : "bg-slate-200 text-slate-600"
                       }`}
                     >
-                      {member.systemRole}
+                      {getInitials(member.name)}
                     </span>
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-3">{formatPhone(member.phone)}</td>
-                  <td className="whitespace-nowrap px-3 py-3">{formatDate(member.joinedDate)}</td>
-                  <td className="px-3 py-3">
-                    <StaffStatusBadge status={member.status} />
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-3">
-                    {formatLastLogin(member.lastLoginAt)}
-                  </td>
-                  <td className="px-3 py-3">
-                    <div className="flex items-center gap-1">
-                      <Link
-                        to={ROUTES.STAFF_PROFILE(member.id)}
-                        aria-label={`View ${name}`}
-                        className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
-                      >
-                        <Eye size={18} aria-hidden="true" />
-                      </Link>
-                      <Link
-                        to={`${ROUTES.STAFF_PROFILE(member.id)}?edit=1`}
-                        aria-label={`Edit ${name}`}
-                        className="rounded p-1.5 text-[#1e3a8a] hover:bg-blue-50"
-                      >
-                        <Pencil size={18} aria-hidden="true" />
-                      </Link>
-                      <button
-                        type="button"
-                        aria-label={`Archive ${name}`}
-                        disabled={lastAdmin}
-                        title={
-                          lastAdmin
-                            ? "The last active administrator can't be archived"
-                            : undefined
-                        }
-                        onClick={() => setArchiveTarget(member)}
-                        className="rounded p-1.5 text-[#e52d2d] hover:bg-red-50 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent"
-                      >
-                        <Trash2 size={18} aria-hidden="true" />
-                      </button>
+                    <div>
+                      <p className="font-medium text-slate-900">{member.name}</p>
+                      <p className="text-xs text-blue-700">{member.email}</p>
                     </div>
-                  </td>
-                </tr>
-              );
-            })}
-            {pageStaff.length === 0 && (
+                  </div>
+                </td>
+                <td className="px-4 py-4">{member.jobRole}</td>
+                <td className="px-4 py-4">{member.department}</td>
+                <td className="px-4 py-4">
+                  <span
+                    className={`inline-flex rounded-full px-3 py-1 text-xs font-medium ${
+                      member.systemRole === "Administrator"
+                        ? "bg-indigo-100 text-indigo-700"
+                        : "bg-slate-100 text-slate-600"
+                    }`}
+                  >
+                    {member.systemRole}
+                  </span>
+                </td>
+                <td className="px-4 py-4">{member.phone}</td>
+                <td className="px-4 py-4">{formatJoinedDate(member.joinedDate)}</td>
+                <td className="px-4 py-4">
+                  <span
+                    className={`inline-flex rounded-full px-3 py-1 text-xs font-medium ${
+                      member.status === "active"
+                        ? "bg-green-100 text-green-700"
+                        : "bg-slate-100 text-slate-500"
+                    }`}
+                  >
+                    {member.status === "active" ? "Active" : "Inactive"}
+                  </span>
+                </td>
+                <td className="px-4 py-4">{member.lastLogin}</td>
+                <td className="px-4 py-4">
+                  {/* View / Edit actions */}
+                  <div className="flex items-center gap-2 text-blue-700">
+                    <button type="button" className="hover:underline">
+                      View
+                    </button>
+                    <span className="text-slate-300">·</span>
+                    <button type="button" className="hover:underline">
+                      Edit
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+            {filteredStaff.length === 0 && (
               <tr>
-                <td colSpan={9} className="px-4 py-8 text-center text-[#6b7280]">
+                <td colSpan={10} className="px-4 py-8 text-center text-slate-500">
                   No staff found.
                 </td>
               </tr>
@@ -293,20 +260,9 @@ export default function StaffPage() {
         </table>
       </div>
 
-      <Pagination
-        page={currentPage}
-        pageSize={PAGE_SIZE}
-        total={visibleStaff.length}
-        onPageChange={setPage}
-      />
-
-      {archiveTarget && (
-        <ArchiveItemDialog
-          itemName={fullName(archiveTarget.firstName, archiveTarget.lastName)}
-          onCancel={() => setArchiveTarget(null)}
-          onConfirm={handleArchive}
-        />
-      )}
+      <p className="mt-4 text-sm text-slate-500">
+        Showing {filteredStaff.length} out of {staff.length}
+      </p>
     </div>
   );
 }
