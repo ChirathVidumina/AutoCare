@@ -62,24 +62,21 @@ function replaceMember(id: string, change: Partial<StaffMember>) {
   });
 }
 
-/** The temporary password is never kept here; the API will hash and store it. */
-export function addStaffMember(data: StaffFormData): void {
+/** The new person has no password yet: an invite link lets them create one. */
+export function addStaffMember(data: StaffFormData): StaffMember {
   const highest = Math.max(
     0,
     ...snapshot.staff.map((member) => Number(member.id.replace("STF-", "")) || 0)
   );
-  update({
-    staff: [
-      ...snapshot.staff,
-      {
-        ...data,
-        id: `STF-${String(highest + 1).padStart(3, "0")}`,
-        jobCardCount: 0,
-        customerCount: 0,
-        audit: { createdBy: MOCK_LOGGED_IN_STAFF, createdAt: nowIso() },
-      },
-    ],
-  });
+  const member: StaffMember = {
+    ...data,
+    id: `STF-${String(highest + 1).padStart(3, "0")}`,
+    jobCardCount: 0,
+    customerCount: 0,
+    audit: { createdBy: MOCK_LOGGED_IN_STAFF, createdAt: nowIso() },
+  };
+  update({ staff: [...snapshot.staff, member] });
+  return member;
 }
 
 export function updateStaffMember(id: string, data: StaffFormData): void {

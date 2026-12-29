@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Eye,
   Pencil,
@@ -16,6 +16,7 @@ import StaffStatusBadge from "../../components/staff/StaffStatusBadge";
 import Pagination from "../../components/ui/Pagination";
 import SearchInput from "../../components/ui/SearchInput";
 import StatCard from "../../components/ui/StatCard";
+import Toast from "../../components/ui/Toast";
 import { ROUTES } from "../../constants/routes";
 import useStaff from "../../hooks/useStaff";
 import { archiveStaffMember } from "../../mocks/staffStore";
@@ -40,6 +41,11 @@ const footerText = "text-sm font-medium text-[#6b7280]";
 export default function StaffPage() {
   const { staff: allStaff } = useStaff();
   const staff = allStaff.filter((member) => !member.archived);
+
+  // Set by the add page after it sent an invite
+  const navigate = useNavigate();
+  const location = useLocation();
+  const inviteSentTo = (location.state as { inviteSentTo?: string } | null)?.inviteSentTo;
 
   const [searchText, setSearchText] = useState("");
   const [role, setRole] = useState("all");
@@ -305,6 +311,14 @@ export default function StaffPage() {
           itemName={fullName(archiveTarget.firstName, archiveTarget.lastName)}
           onCancel={() => setArchiveTarget(null)}
           onConfirm={handleArchive}
+        />
+      )}
+
+      {inviteSentTo && (
+        <Toast
+          title="Staff member added and invite sent"
+          detail={`${inviteSentTo} has 48 hours to open the link.`}
+          onClose={() => navigate(ROUTES.STAFF, { replace: true, state: null })}
         />
       )}
     </div>

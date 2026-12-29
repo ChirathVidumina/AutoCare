@@ -1,21 +1,21 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { BriefcaseBusiness, Contact, Save, ShieldCheck, UserRound } from "lucide-react";
+import { BriefcaseBusiness, Contact, Info, Save, ShieldCheck, UserRound } from "lucide-react";
 import StaffField, { type StaffFieldChange } from "../../components/staff/StaffField";
+import StaffInviteModal from "../../components/staff/StaffInviteModal";
 import StaffPhoto from "../../components/staff/StaffPhoto";
 import StaffSection from "../../components/staff/StaffSection";
-import TemporaryPasswordField from "../../components/staff/TemporaryPasswordField";
 import { primaryButton, secondaryButton } from "../../components/staff/staffStyles";
 import { ROUTES } from "../../constants/routes";
 import useStaff from "../../hooks/useStaff";
 import { addStaffMember } from "../../mocks/staffStore";
+import type { StaffMember } from "../../types/staff";
 import {
   EMPTY_STAFF_FORM,
   toStaffData,
   validateStaffForm,
   type StaffFormErrors,
 } from "../../utils/staffRules";
-import { generateTemporaryPassword } from "../../utils/temporaryPassword";
 
 /** Add a staff member (A09.02). */
 export default function AddStaffPage() {
@@ -23,8 +23,8 @@ export default function AddStaffPage() {
   const { staff } = useStaff();
   const [values, setValues] = useState(EMPTY_STAFF_FORM);
   const [errors, setErrors] = useState<StaffFormErrors>({});
-  // Goes to the API with the new account once the backend is connected
-  const [password, setPassword] = useState(generateTemporaryPassword);
+  // The person who was just saved, while the invite window is open
+  const [added, setAdded] = useState<StaffMember | null>(null);
 
   const handleChange: StaffFieldChange = (name, value) => {
     setValues((prev) => ({ ...prev, [name]: value }));
@@ -33,6 +33,7 @@ export default function AddStaffPage() {
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    if (added) return;
     const found = validateStaffForm(values, staff);
     setErrors(found);
     const firstError = Object.keys(found)[0];
@@ -40,8 +41,10 @@ export default function AddStaffPage() {
       document.getElementById(`staff-${firstError}`)?.focus();
       return;
     }
-    addStaffMember(toStaffData(values));
-    navigate(ROUTES.STAFF);
+    const member = addStaffMember(toStaffData(values));
+    // An inactive account can't sign in, so the invite can wait
+    if (member.status === "active") setAdded(member);
+    else navigate(ROUTES.STAFF);
   }
 
   const field = { values, errors, onChange: handleChange };
@@ -109,17 +112,27 @@ export default function AddStaffPage() {
 
         <StaffSection title="System Access & Permissions" icon={ShieldCheck}>
           <div className="grid gap-x-12 gap-y-5 sm:grid-cols-2">
-            <TemporaryPasswordField value={password} onChange={setPassword} />
-            <div className="grid gap-5">
-              <StaffField name="systemRole" {...field} />
-              <StaffField name="status" {...field} />
-            </div>
+            <StaffField name="systemRole" {...field} />
+            <StaffField name="status" {...field} />
           </div>
+          <p className="mt-5 flex items-start gap-2.5 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-xs font-medium text-[#1e3a8a]">
+            <Info size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
+            After you save, you can email this person a link to create their own password.
+          </p>
           <p className="mt-5 text-xs text-[#6b7280]">
             Mechanics are added on the Mechanics page. They don't log in.
           </p>
         </StaffSection>
       </div>
+
+      {added && (
+        <StaffInviteModal
+          member={added}
+          kind="new"
+          onClose={() => navigate(ROUTES.STAFF)}
+          onSent={() => navigate(ROUTES.STAFF, { state: { inviteSentTo: added.email } })}
+        />
+      )}
     </form>
   );
 }

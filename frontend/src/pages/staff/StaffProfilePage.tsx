@@ -5,13 +5,12 @@ import {
   BriefcaseBusiness,
   Contact,
   Pencil,
-  RotateCcwKey,
   Save,
   ShieldCheck,
   UserRound,
   type LucideIcon,
 } from "lucide-react";
-import ResetPasswordDialog from "../../components/staff/ResetPasswordDialog";
+import StaffAccountPanel from "../../components/staff/StaffAccountPanel";
 import StaffField, { type StaffFieldChange } from "../../components/staff/StaffField";
 import StaffPhoto from "../../components/staff/StaffPhoto";
 import StaffSection from "../../components/staff/StaffSection";
@@ -98,7 +97,6 @@ function StaffProfile({ member, staff }: { member: StaffMember; staff: StaffMemb
   const [tabId, setTabId] = useState<TabId>("personal");
   const [draft, setDraft] = useState(() => toStaffForm(member));
   const [errors, setErrors] = useState<StaffFormErrors>({});
-  const [resetOpen, setResetOpen] = useState(false);
   const [savedMessage, setSavedMessage] = useState("");
 
   const values = editing ? draft : toStaffForm(member);
@@ -281,16 +279,7 @@ function StaffProfile({ member, staff }: { member: StaffMember; staff: StaffMemb
               <p className="mt-4 text-xs text-[#6b7280]">
                 Mechanics are added on the Mechanics page. They don't log in.
               </p>
-              <div className="mt-8 flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => setResetOpen(true)}
-                  className="inline-flex items-center gap-3 rounded-xl border border-[#e52d2d] bg-[#fdf0f0] px-8 py-3.5 text-sm font-semibold text-[#c62828] hover:bg-[#fde2e2]"
-                >
-                  <RotateCcwKey size={18} aria-hidden="true" />
-                  Reset Password
-                </button>
-              </div>
+              {!editing && <StaffAccountPanel member={member} />}
             </>
           )}
         </StaffSection>
@@ -314,10 +303,6 @@ function StaffProfile({ member, staff }: { member: StaffMember; staff: StaffMemb
           )}
         </div>
       </form>
-
-      {resetOpen && (
-        <ResetPasswordDialog name={name} onClose={() => setResetOpen(false)} />
-      )}
     </div>
   );
 }
