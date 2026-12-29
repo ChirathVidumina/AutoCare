@@ -39,6 +39,7 @@ export interface Invoice {
   serviceCharge: number; // LKR, kept from the issue date
   discount: number; // flat LKR amount
   items: InvoiceItem[];
+  archived?: boolean; // soft delete: hidden from lists, never removed
   audit: AuditInfo;
 }
 

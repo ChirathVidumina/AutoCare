@@ -3,6 +3,7 @@ import type { Invoice, InvoiceItem, InvoiceStatus } from "../types/billing";
 import type { AuditInfo, JobCard } from "../types/operations";
 import { toISODateString } from "../utils/date";
 import { fullName } from "../utils/formatters";
+import { canArchiveInvoice } from "../utils/invoiceRules";
 import { canCreateInvoice } from "../utils/jobCardRules";
 import { getCustomerById, getVehicleById } from "./customersData";
 import { toBillingJobCard } from "./jobCardAdapter";
@@ -144,6 +145,17 @@ export function getInvoiceByJobCard(jobCardId: string): Invoice | undefined {
 export function addInvoice(invoice: Invoice): boolean {
   if (invoice.jobCardId && getInvoiceByJobCard(invoice.jobCardId)) return false;
   invoices.unshift(invoice);
+  return true;
+}
+
+/**
+ * Soft delete: the invoice stays in the data, so job card links and revenue totals still
+ * include it. Returns false when the invoice is not found or not paid.
+ */
+export function archiveInvoice(invoiceId: string): boolean {
+  const target = invoices.find((i) => i.id === invoiceId);
+  if (!target || !canArchiveInvoice(target)) return false;
+  target.archived = true;
   return true;
 }
 
