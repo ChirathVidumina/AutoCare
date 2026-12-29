@@ -16,6 +16,7 @@ const ForgotPasswordPage = lazy(() => import("../pages/forgot-password/ForgotPas
 const SetPasswordPage = lazy(() => import("../pages/set-password/SetPasswordPage")); // M2-15 invite link
 const ProfilePage = lazy(() => import("../pages/profile/ProfilePage"));
 const VideoAssistancePage = lazy(() => import("../pages/video-assistance/VideoAssistancePage"));
+const NotificationsPage = lazy(() => import("../pages/notifications/NotificationsPage"));
 
 // Domain 2: Operations, Dashboard, Job Cards and Customers
 const DashboardPage = lazy(() => import("../pages/dashboard/DashboardPage"));
@@ -44,7 +45,6 @@ const StaffPage = lazy(() => import("../pages/staff/StaffPage"));
 const upcomingPages = [
   { path: "mechanics", title: "Mechanic Management", description: "Manage mechanic details, specialisations and job assignments." },
   { path: "reports", title: "Reports", description: "Revenue, service and mechanic performance reports for administrators." },
-  { path: "notifications", title: "Notifications", description: "Booking, job card and payment notifications in one place." },
   { path: "settings", title: "Settings", description: "Configure service centre details, working hours and tax settings." },
 ];
 
@@ -65,9 +65,10 @@ export default function AppRoutes() {
         {/* ADMIN / STAFF LAYOUT: sign-in required */}
         <Route element={<RequireAuth roles={["ADMIN", "STAFF"]} />}>
           <Route element={<MainLayout />}>
-            {/* DOMAIN 1 - PROFILE & VIDEO ASSIST */}
+            {/* DOMAIN 1 - PROFILE, VIDEO ASSIST & NOTIFICATIONS */}
             <Route path="profile" element={<ProfilePage />} />
             <Route path="video-assistance" element={<VideoAssistancePage />} />
+            <Route path="notifications" element={<NotificationsPage />} />
 
             {/* DOMAIN 2 - OPERATIONS */}
             <Route path="dashboard" element={<DashboardPage />} />

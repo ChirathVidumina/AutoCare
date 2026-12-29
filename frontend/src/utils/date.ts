@@ -48,6 +48,18 @@ export function isJoinedThisMonth(isoDate: string): boolean {
 }
 
 /**
+ * Formats a past date-time relative to now: "Just now", "10 minutes ago", "1 day ago".
+ */
+export function formatRelativeTime(isoDateTime: string, now: number): string {
+  const minutes = Math.floor((now - Date.parse(isoDateTime)) / 60000);
+  if (minutes < 1) return "Just now";
+  const ago = (count: number, unit: string) => `${count} ${unit}${count === 1 ? "" : "s"} ago`;
+  if (minutes < 60) return ago(minutes, "minute");
+  if (minutes < 24 * 60) return ago(Math.floor(minutes / 60), "hour");
+  return ago(Math.floor(minutes / (24 * 60)), "day");
+}
+
+/**
  * Converts a Date object to YYYY-MM-DD ISO string format.
  */
 export function toISODateString(date: Date): string {
