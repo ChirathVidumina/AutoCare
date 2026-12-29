@@ -48,6 +48,9 @@ public class SecurityConfig {
                         .requestMatchers("/error").permitAll()
                         // Any signed-in account, customers too
                         .requestMatchers("/api/auth/me").authenticated()
+                        // Staff and the customer portal (M4-01)
+                        .requestMatchers(HttpMethod.GET, "/api/bookings/availability")
+                        .hasAnyRole("ADMIN", "STAFF", "CUSTOMER")
                         // Admin only
                         .requestMatchers("/api/users/**").hasRole("ADMIN")
                         // The admin panel: admin and staff

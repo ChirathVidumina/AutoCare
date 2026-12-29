@@ -10,6 +10,8 @@ import lk.autocare.common.audit.AuditableEntity;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /** The single centre_settings row (V004). Read by job cards, invoices and bookings. */
 @Entity
@@ -24,9 +26,12 @@ public class CentreSettings extends AuditableEntity {
     @Column(name = "setting_id")
     private Short settingId;
 
+    // LOCAL_TIME: read the clock time as stored, without a time zone shift
+    @JdbcTypeCode(SqlTypes.LOCAL_TIME)
     @Column(name = "opening_time", nullable = false)
     private LocalTime openingTime;
 
+    @JdbcTypeCode(SqlTypes.LOCAL_TIME)
     @Column(name = "closing_time", nullable = false)
     private LocalTime closingTime;
 
