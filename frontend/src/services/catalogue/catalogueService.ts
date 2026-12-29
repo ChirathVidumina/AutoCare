@@ -4,7 +4,7 @@
  */
 
 import { apiClient } from "../apiClient";
-import type { Category, CatalogueServiceItem } from "../../types/catalogue";
+import type { CatalogueItem, Category } from "../../types/catalogue";
 
 export const catalogueService = {
   // Categories
@@ -25,16 +25,16 @@ export const catalogueService = {
   },
 
   // Services & Packages
-  async getServices(): Promise<CatalogueServiceItem[]> {
-    return apiClient.get<CatalogueServiceItem[]>("catalogue/services");
+  async getServices(): Promise<CatalogueItem[]> {
+    return apiClient.get<CatalogueItem[]>("catalogue/services");
   },
 
-  async createService(data: Partial<CatalogueServiceItem>): Promise<CatalogueServiceItem> {
-    return apiClient.post<CatalogueServiceItem>("catalogue/services", data);
+  async createService(data: Partial<CatalogueItem>): Promise<CatalogueItem> {
+    return apiClient.post<CatalogueItem>("catalogue/services", data);
   },
 
-  async updateService(id: string, data: Partial<CatalogueServiceItem>): Promise<CatalogueServiceItem> {
-    return apiClient.put<CatalogueServiceItem>(`catalogue/services/${id}`, data);
+  async updateService(id: string, data: Partial<CatalogueItem>): Promise<CatalogueItem> {
+    return apiClient.put<CatalogueItem>(`catalogue/services/${id}`, data);
   },
 
   async deleteService(id: string): Promise<void> {
