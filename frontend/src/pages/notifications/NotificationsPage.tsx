@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { BellOff, Mail } from "lucide-react";
 import NotificationItem from "../../components/notifications/NotificationItem";
+import NotificationModal from "../../components/notifications/NotificationModal";
 import EmptyState from "../../components/ui/EmptyState";
 import SearchInput from "../../components/ui/SearchInput";
 import useNotifications from "../../hooks/useNotifications";
@@ -29,6 +30,7 @@ export default function NotificationsPage() {
   const [query, setQuery] = useState("");
   const [period, setPeriod] = useState<PeriodFilter>("any");
   const [showUnread, setShowUnread] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
 
   // Keeps "10 minutes ago" correct while the page stays open
   const [now, setNow] = useState(() => Date.now());
@@ -36,6 +38,9 @@ export default function NotificationsPage() {
     const timer = window.setInterval(() => setNow(Date.now()), MINUTE_MS);
     return () => window.clearInterval(timer);
   }, []);
+
+  // From the full list, so it stays open when marking it read hides it from the Unread tab
+  const openNotification = notifications.find((n) => n.id === openId);
 
   const keyword = query.trim().toLowerCase();
   const unreadOnly = tab === "Unread" || showUnread;
@@ -131,6 +136,7 @@ export default function NotificationsPage() {
               notification={notification}
               now={now}
               onMarkRead={markRead}
+              onOpen={setOpenId}
             />
           ))}
         </ul>
@@ -144,6 +150,15 @@ export default function NotificationsPage() {
           }
           icon={<BellOff size={24} aria-hidden="true" />}
           className="mt-6 rounded-xl border border-slate-200 bg-white"
+        />
+      )}
+
+      {openNotification && (
+        <NotificationModal
+          notification={openNotification}
+          now={now}
+          onMarkRead={markRead}
+          onClose={() => setOpenId(null)}
         />
       )}
     </div>
