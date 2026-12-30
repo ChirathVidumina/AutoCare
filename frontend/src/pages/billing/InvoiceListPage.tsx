@@ -98,6 +98,7 @@ export default function InvoiceListPage() {
           <tbody>
             {filtered.map((inv) => {
               const daysOverdue = getDaysOverdue(inv);
+              const canArchive = canArchiveInvoice(inv);
               return (
                 <tr key={inv.id} className="border-t border-gray-100">
                   <td className="whitespace-nowrap px-4 py-3 font-medium">{inv.id}</td>
@@ -128,8 +129,10 @@ export default function InvoiceListPage() {
                       <button
                         type="button"
                         aria-label={`Archive ${inv.id}`}
+                        disabled={!canArchive}
+                        title={canArchive ? undefined : "Only paid invoices can be archived."}
                         onClick={() => setArchiveTarget(inv)}
-                        className="rounded p-1.5 text-[#e42d2d] hover:bg-red-50"
+                        className="rounded p-1.5 text-[#e42d2d] enabled:hover:bg-red-50 disabled:cursor-not-allowed disabled:text-red-300"
                       >
                         <Trash2 size={18} aria-hidden="true" />
                       </button>
