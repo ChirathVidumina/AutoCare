@@ -11,6 +11,7 @@ export const ROUTES = {
   SET_PASSWORD: "/set-password", // ?token=... from the invite email (M2-15)
   PROFILE: "/profile",
   VIDEO_ASSISTANCE: "/video-assistance",
+  VIDEO_ASSISTANCE_SESSION: "/video-assistance/:sessionId",
 
   DASHBOARD: "/dashboard",
   JOB_CARDS: "/job-cards",
