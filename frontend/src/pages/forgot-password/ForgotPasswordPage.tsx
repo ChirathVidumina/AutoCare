@@ -49,6 +49,7 @@ export default function ForgotPasswordPage() {
   const isMinLength = hasMinLength(newPassword);
   const isSymbolOrNumber = hasSymbolOrNumber(newPassword);
   const isNoEmailMatch = Boolean(newPassword) && noEmailMatch(newPassword, email);
+  const hasNoSpaces = Boolean(newPassword) && !/\s/.test(newPassword);
   const passwordsMatch = newPassword === confirmPassword;
   const showMismatchError = confirmPassword.length > 0 && !passwordsMatch;
   const isPasswordStepValid =
@@ -56,7 +57,8 @@ export default function ForgotPasswordPage() {
     passwordsMatch &&
     isMinLength &&
     isSymbolOrNumber &&
-    isNoEmailMatch;
+    isNoEmailMatch &&
+    hasNoSpaces;
 
   // Clean up any pending simulated request timer on unmount
   useEffect(() => {
@@ -80,6 +82,20 @@ export default function ForgotPasswordPage() {
   }, [isCountingDown]);
 
   const formattedTimer = `00:${String(resendSeconds).padStart(2, "0")}`;
+
+  const preventSpaceKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === " ") {
+      e.preventDefault();
+    }
+  };
+
+  const handleNewPasswordChange = (value: string) => {
+    setNewPassword(value.replace(/\s+/g, ""));
+  };
+
+  const handleConfirmPasswordChange = (value: string) => {
+    setConfirmPassword(value.replace(/\s+/g, ""));
+  };
 
   const handleBack = () => {
     if (stepTimeoutRef.current !== null) {
@@ -481,7 +497,8 @@ export default function ForgotPasswordPage() {
                         type={showNewPassword ? "text" : "password"}
                         autoComplete="new-password"
                         value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
+                        onKeyDown={preventSpaceKey}
+                        onChange={(e) => handleNewPasswordChange(e.target.value)}
                         placeholder="••••••••"
                         disabled={isLoading}
                         className="w-full bg-transparent py-2.5 px-3.5 text-sm text-slate-900 placeholder-slate-400 focus:outline-none disabled:opacity-50"
@@ -513,7 +530,8 @@ export default function ForgotPasswordPage() {
                         type={showConfirmPassword ? "text" : "password"}
                         autoComplete="new-password"
                         value={confirmPassword}
-                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        onKeyDown={preventSpaceKey}
+                        onChange={(e) => handleConfirmPasswordChange(e.target.value)}
                         placeholder="password"
                         disabled={isLoading}
                         aria-invalid={showMismatchError}
@@ -539,6 +557,7 @@ export default function ForgotPasswordPage() {
                     {renderRuleRow("Must not contain your email", isNoEmailMatch)}
                     {renderRuleRow("At least 8 characters", isMinLength)}
                     {renderRuleRow("Contains a symbol or a number", isSymbolOrNumber)}
+                    {renderRuleRow("Must not contain spaces", hasNoSpaces)}
                   </div>
 
                   <div className="pt-2 flex justify-center">

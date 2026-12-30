@@ -3,45 +3,184 @@ import { useNavigate } from "react-router-dom";
 import registerMechanicImage from "../../assets/images/register-mechanic.jpg";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
 
+interface FieldErrors {
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  phone?: string;
+  password?: string;
+  confirmPassword?: string;
+  agreed?: string;
+}
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const SL_MOBILE_REGEX = /^\+947\d{8}$/;
+const NAME_REGEX = /^[A-Za-z'-]{2,50}$/;
+
 export default function RegisterPage() {
   useDocumentTitle("Create account");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
+  const [phone, setPhone] = useState("+94");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [agreed, setAgreed] = useState(false);
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
   const navigate = useNavigate();
 
+  const clearFieldError = (field: keyof FieldErrors) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
+  const preventSpaceKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === " ") {
+      e.preventDefault();
+    }
+  };
+
+  const handleFirstNameChange = (value: string) => {
+    setFirstName(value.replace(/\s+/g, ""));
+    clearFieldError("firstName");
+  };
+
+  const handleLastNameChange = (value: string) => {
+    setLastName(value.replace(/\s+/g, ""));
+    clearFieldError("lastName");
+  };
+
+  const handleEmailChange = (value: string) => {
+    setEmail(value.replace(/\s+/g, ""));
+    clearFieldError("email");
+  };
+
+  const handlePhoneChange = (rawValue: string) => {
+    // Strip everything except digits
+    let digits = rawValue.replace(/\D/g, "");
+
+    // Remove leading Sri Lanka country code (94) or local leading 0
+    if (digits.startsWith("94")) {
+      digits = digits.slice(2);
+    } else if (digits.startsWith("0")) {
+      digits = digits.slice(1);
+    }
+
+    // Keep at most 9 local digits after +94
+    digits = digits.slice(0, 9);
+    setPhone(`+94${digits}`);
+    clearFieldError("phone");
+  };
+
+  const handlePhoneKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === " ") {
+      e.preventDefault();
+      return;
+    }
+    // Prevent deleting the +94 prefix
+    const input = e.currentTarget;
+    if (
+      (e.key === "Backspace" && (input.selectionStart ?? 0) <= 3 && input.selectionStart === input.selectionEnd) ||
+      (e.key === "Delete" && (input.selectionStart ?? 0) < 3)
+    ) {
+      e.preventDefault();
+    }
+  };
+
+  const handlePasswordChange = (value: string) => {
+    setPassword(value.replace(/\s+/g, ""));
+    clearFieldError("password");
+    if (confirmPassword) clearFieldError("confirmPassword");
+  };
+
+  const handleConfirmPasswordChange = (value: string) => {
+    setConfirmPassword(value.replace(/\s+/g, ""));
+    clearFieldError("confirmPassword");
+  };
+
+  const validateForm = (): FieldErrors => {
+    const errors: FieldErrors = {};
+
+    // First Name
+    if (!firstName) {
+      errors.firstName = "First name is required.";
+    } else if (/\s/.test(firstName)) {
+      errors.firstName = "Spaces are not allowed in first name.";
+    } else if (!NAME_REGEX.test(firstName)) {
+      errors.firstName = "Use 2–50 letters only (no spaces or numbers).";
+    }
+
+    // Last Name
+    if (!lastName) {
+      errors.lastName = "Last name is required.";
+    } else if (/\s/.test(lastName)) {
+      errors.lastName = "Spaces are not allowed in last name.";
+    } else if (!NAME_REGEX.test(lastName)) {
+      errors.lastName = "Use 2–50 letters only (no spaces or numbers).";
+    }
+
+    // Email
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail) {
+      errors.email = "Email is required.";
+    } else if (!EMAIL_REGEX.test(normalizedEmail)) {
+      errors.email = "Enter a valid email address (e.g. name@example.com).";
+    }
+
+    // Mobile Number (+947XXXXXXXX)
+    if (phone === "+94") {
+      errors.phone = "Mobile number is required.";
+    } else if (!SL_MOBILE_REGEX.test(phone)) {
+      errors.phone = "Enter a valid Sri Lankan mobile number (e.g. +94771234567).";
+    }
+
+    // Password
+    if (!password) {
+      errors.password = "Password is required.";
+    } else if (/\s/.test(password)) {
+      errors.password = "Password cannot contain spaces.";
+    } else if (password.length < 8 || password.length > 72) {
+      errors.password = "Password must be between 8 and 72 characters.";
+    } else if (!/(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/.test(password)) {
+      errors.password =
+        "Include at least 1 uppercase letter, 1 lowercase letter, and 1 number.";
+    }
+
+    // Confirm Password
+    if (!confirmPassword) {
+      errors.confirmPassword = "Please confirm your password.";
+    } else if (password !== confirmPassword) {
+      errors.confirmPassword = "Passwords do not match.";
+    }
+
+    // Terms
+    if (!agreed) {
+      errors.agreed =
+        "You must agree to the Terms of Service and Privacy Policy.";
+    }
+
+    return errors;
+  };
+
   const handleRegister = (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
 
-    // Basic Validation
-    if (
-      !firstName.trim() ||
-      !lastName.trim() ||
-      !email.trim() ||
-      !phone.trim() ||
-      !password ||
-      !confirmPassword
-    ) {
-      setError("Please fill in all fields.");
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError("Passwords do not match.");
-      return;
-    }
-    if (!agreed) {
-      setError("You must agree to the Terms of Service and Privacy Policy.");
+    const errors = validateForm();
+    setFieldErrors(errors);
+
+    if (Object.keys(errors).length > 0) {
+      setError("Please fix the highlighted fields before continuing.");
       return;
     }
 
@@ -53,6 +192,13 @@ export default function RegisterPage() {
       navigate("/login");
     }, 1500);
   };
+
+  const getFieldWrapperClass = (hasError?: string) =>
+    `rounded-lg bg-gradient-to-r from-[#4d69a6] via-[#a3a6a0] to-[#f8df6e] shadow-sm focus-within:ring-2 ${
+      hasError
+        ? "ring-2 ring-red-500 focus-within:ring-red-500"
+        : "focus-within:ring-[#1d3a82]/30"
+    }`;
 
   return (
     <div className="min-h-screen w-full bg-[#1d3a82] font-sans relative overflow-hidden flex flex-col">
@@ -103,18 +249,25 @@ export default function RegisterPage() {
                   >
                     First Name
                   </label>
-                  <div className="rounded-lg bg-gradient-to-r from-[#4d69a6] via-[#a3a6a0] to-[#f8df6e] shadow-sm focus-within:ring-2 focus-within:ring-[#1d3a82]/30">
+                  <div className={getFieldWrapperClass(fieldErrors.firstName)}>
                     <input
                       id="firstName"
                       type="text"
                       autoComplete="given-name"
                       value={firstName}
-                      onChange={(e) => setFirstName(e.target.value)}
+                      onKeyDown={preventSpaceKey}
+                      onChange={(e) => handleFirstNameChange(e.target.value)}
                       placeholder="Adheesha"
                       disabled={isLoading}
+                      aria-invalid={Boolean(fieldErrors.firstName)}
                       className="w-full bg-transparent py-2.5 px-3.5 text-xs sm:text-sm text-white placeholder-white/80 focus:outline-none rounded-lg disabled:opacity-50"
                     />
                   </div>
+                  {fieldErrors.firstName && (
+                    <p className="mt-1 text-[11px] text-red-600">
+                      {fieldErrors.firstName}
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -124,18 +277,25 @@ export default function RegisterPage() {
                   >
                     Last Name
                   </label>
-                  <div className="rounded-lg bg-gradient-to-r from-[#4d69a6] via-[#a3a6a0] to-[#f8df6e] shadow-sm focus-within:ring-2 focus-within:ring-[#1d3a82]/30">
+                  <div className={getFieldWrapperClass(fieldErrors.lastName)}>
                     <input
                       id="lastName"
                       type="text"
                       autoComplete="family-name"
                       value={lastName}
-                      onChange={(e) => setLastName(e.target.value)}
+                      onKeyDown={preventSpaceKey}
+                      onChange={(e) => handleLastNameChange(e.target.value)}
                       placeholder="Deshan"
                       disabled={isLoading}
+                      aria-invalid={Boolean(fieldErrors.lastName)}
                       className="w-full bg-transparent py-2.5 px-3.5 text-xs sm:text-sm text-white placeholder-white/80 focus:outline-none rounded-lg disabled:opacity-50"
                     />
                   </div>
+                  {fieldErrors.lastName && (
+                    <p className="mt-1 text-[11px] text-red-600">
+                      {fieldErrors.lastName}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -147,18 +307,25 @@ export default function RegisterPage() {
                 >
                   Email
                 </label>
-                <div className="rounded-lg bg-gradient-to-r from-[#4d69a6] via-[#a3a6a0] to-[#f8df6e] shadow-sm focus-within:ring-2 focus-within:ring-[#1d3a82]/30">
+                <div className={getFieldWrapperClass(fieldErrors.email)}>
                   <input
                     id="email"
                     type="email"
                     autoComplete="email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onKeyDown={preventSpaceKey}
+                    onChange={(e) => handleEmailChange(e.target.value)}
                     placeholder="adheesha@gmail.com"
                     disabled={isLoading}
+                    aria-invalid={Boolean(fieldErrors.email)}
                     className="w-full bg-transparent py-2.5 px-3.5 text-xs sm:text-sm text-white placeholder-white/75 focus:outline-none rounded-lg disabled:opacity-50"
                   />
                 </div>
+                {fieldErrors.email && (
+                  <p className="mt-1 text-[11px] text-red-600">
+                    {fieldErrors.email}
+                  </p>
+                )}
               </div>
 
               {/* Phone Number Field */}
@@ -169,18 +336,27 @@ export default function RegisterPage() {
                 >
                   Phone Number
                 </label>
-                <div className="rounded-lg bg-gradient-to-r from-[#4d69a6] via-[#a3a6a0] to-[#f8df6e] shadow-sm focus-within:ring-2 focus-within:ring-[#1d3a82]/30">
+                <div className={getFieldWrapperClass(fieldErrors.phone)}>
                   <input
                     id="phone"
                     type="tel"
+                    inputMode="numeric"
                     autoComplete="tel"
                     value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+94 77 123 4567"
+                    maxLength={12}
+                    onKeyDown={handlePhoneKeyDown}
+                    onChange={(e) => handlePhoneChange(e.target.value)}
+                    placeholder="+94771234567"
                     disabled={isLoading}
+                    aria-invalid={Boolean(fieldErrors.phone)}
                     className="w-full bg-transparent py-2.5 px-3.5 text-xs sm:text-sm text-white placeholder-white/85 focus:outline-none rounded-lg disabled:opacity-50"
                   />
                 </div>
+                {fieldErrors.phone && (
+                  <p className="mt-1 text-[11px] text-red-600">
+                    {fieldErrors.phone}
+                  </p>
+                )}
               </div>
 
               {/* Password Field */}
@@ -191,15 +367,21 @@ export default function RegisterPage() {
                 >
                   Password
                 </label>
-                <div className="relative flex items-center rounded-lg bg-gradient-to-r from-[#4d69a6] via-[#a3a6a0] to-[#f8df6e] shadow-sm focus-within:ring-2 focus-within:ring-[#1d3a82]/30">
+                <div
+                  className={`relative flex items-center ${getFieldWrapperClass(
+                    fieldErrors.password
+                  )}`}
+                >
                   <input
                     id="password"
                     type={showPassword ? "text" : "password"}
                     autoComplete="new-password"
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onKeyDown={preventSpaceKey}
+                    onChange={(e) => handlePasswordChange(e.target.value)}
                     placeholder="••••••••••••"
                     disabled={isLoading}
+                    aria-invalid={Boolean(fieldErrors.password)}
                     className="w-full bg-transparent py-2.5 pl-3.5 pr-11 text-xs sm:text-sm text-white placeholder-white/75 focus:outline-none rounded-lg disabled:opacity-50"
                   />
                   <button
@@ -247,6 +429,15 @@ export default function RegisterPage() {
                     )}
                   </button>
                 </div>
+                {fieldErrors.password ? (
+                  <p className="mt-1 text-[11px] text-red-600">
+                    {fieldErrors.password}
+                  </p>
+                ) : (
+                  <p className="mt-1 text-[11px] text-slate-400">
+                    8+ chars with uppercase, lowercase, number, and no spaces.
+                  </p>
+                )}
               </div>
 
               {/* Confirm Password Field */}
@@ -257,15 +448,23 @@ export default function RegisterPage() {
                 >
                   Confirm Password
                 </label>
-                <div className="relative flex items-center rounded-lg bg-gradient-to-r from-[#4d69a6] via-[#a3a6a0] to-[#f8df6e] shadow-sm focus-within:ring-2 focus-within:ring-[#1d3a82]/30">
+                <div
+                  className={`relative flex items-center ${getFieldWrapperClass(
+                    fieldErrors.confirmPassword
+                  )}`}
+                >
                   <input
                     id="confirmPassword"
                     type={showConfirmPassword ? "text" : "password"}
                     autoComplete="new-password"
                     value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    onKeyDown={preventSpaceKey}
+                    onChange={(e) =>
+                      handleConfirmPasswordChange(e.target.value)
+                    }
                     placeholder="••••••••••••"
                     disabled={isLoading}
+                    aria-invalid={Boolean(fieldErrors.confirmPassword)}
                     className="w-full bg-transparent py-2.5 pl-3.5 pr-11 text-xs sm:text-sm text-white placeholder-white/75 focus:outline-none rounded-lg disabled:opacity-50"
                   />
                   <button
@@ -317,28 +516,46 @@ export default function RegisterPage() {
                     )}
                   </button>
                 </div>
+                {fieldErrors.confirmPassword && (
+                  <p className="mt-1 text-[11px] text-red-600">
+                    {fieldErrors.confirmPassword}
+                  </p>
+                )}
               </div>
 
               {/* Terms and Conditions */}
-              <div className="flex items-center gap-2 text-[11px] sm:text-xs text-slate-600 pt-1">
-                <input
-                  id="agreeTerms"
-                  type="checkbox"
-                  checked={agreed}
-                  onChange={(e) => setAgreed(e.target.checked)}
-                  disabled={isLoading}
-                  className="h-3.5 w-3.5 rounded border-slate-300 text-[#1d3a82] focus:ring-[#1d3a82]"
-                />
-                <label htmlFor="agreeTerms" className="cursor-pointer select-none">
-                  I agree to the{" "}
-                  <span className="font-medium text-slate-700 hover:underline">
-                    Terms of Service
-                  </span>{" "}
-                  and{" "}
-                  <span className="font-medium text-slate-700 hover:underline">
-                    Privacy Policy
-                  </span>
-                </label>
+              <div>
+                <div className="flex items-center gap-2 text-[11px] sm:text-xs text-slate-600 pt-1">
+                  <input
+                    id="agreeTerms"
+                    type="checkbox"
+                    checked={agreed}
+                    onChange={(e) => {
+                      setAgreed(e.target.checked);
+                      clearFieldError("agreed");
+                    }}
+                    disabled={isLoading}
+                    className="h-3.5 w-3.5 rounded border-slate-300 text-[#1d3a82] focus:ring-[#1d3a82]"
+                  />
+                  <label
+                    htmlFor="agreeTerms"
+                    className="cursor-pointer select-none"
+                  >
+                    I agree to the{" "}
+                    <span className="font-medium text-slate-700 hover:underline">
+                      Terms of Service
+                    </span>{" "}
+                    and{" "}
+                    <span className="font-medium text-slate-700 hover:underline">
+                      Privacy Policy
+                    </span>
+                  </label>
+                </div>
+                {fieldErrors.agreed && (
+                  <p className="mt-1 text-[11px] text-red-600">
+                    {fieldErrors.agreed}
+                  </p>
+                )}
               </div>
 
               {/* Create Account Button */}
@@ -394,7 +611,11 @@ export default function RegisterPage() {
                   disabled={isLoading}
                   className="flex-1 max-w-[165px] flex items-center justify-center gap-2 bg-[#1f3c88] hover:bg-[#172f6e] text-white text-xs sm:text-sm font-medium py-2 px-4 rounded-full shadow-sm transition-colors disabled:opacity-50"
                 >
-                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                  <svg
+                    className="w-4 h-4 shrink-0"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
                     <path
                       fill="#4285F4"
                       d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
@@ -419,7 +640,11 @@ export default function RegisterPage() {
                   disabled={isLoading}
                   className="flex-1 max-w-[165px] flex items-center justify-center gap-2 bg-[#1f3c88] hover:bg-[#172f6e] text-white text-xs sm:text-sm font-medium py-2 px-4 rounded-full shadow-sm transition-colors disabled:opacity-50"
                 >
-                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                  <svg
+                    className="w-4 h-4 shrink-0"
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                  >
                     <circle cx="12" cy="12" r="12" fill="#1877F2" />
                     <path
                       fill="#ffffff"
