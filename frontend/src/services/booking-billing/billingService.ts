@@ -23,4 +23,9 @@ export const billingService = {
   async updateInvoiceStatus(id: string, status: Invoice["status"]): Promise<Invoice> {
     return apiClient.put<Invoice>(`billing/invoices/${id}/status`, { status });
   },
+
+  /** Soft delete. The server must also reject invoices that are not paid. */
+  async archiveInvoice(id: string): Promise<void> {
+    return apiClient.patch<void>(`billing/invoices/${id}/archive`);
+  },
 };

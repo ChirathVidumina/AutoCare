@@ -10,6 +10,11 @@ export function getInvoiceStatus(invoice: Invoice): InvoiceStatus {
   return invoice.status;
 }
 
+/** Only paid invoices can be archived. */
+export function canArchiveInvoice(invoice: Invoice): boolean {
+  return getInvoiceStatus(invoice) === "Paid";
+}
+
 /** Whole days since the due date, or 0 when the invoice is not overdue. */
 export function getDaysOverdue(invoice: Invoice): number {
   if (getInvoiceStatus(invoice) !== "Overdue") return 0;
