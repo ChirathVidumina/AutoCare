@@ -31,7 +31,7 @@ lk.autocare
   customer, vehicle, jobcard, dashboard                                 (M2)
   catalogue                                                             (M3)
   booking, billing                                                      (M4)
-  inventory, staff                                                      (M5)
+  inventory, staff, mechanic                                            (M5)
   support, notification                                                 (M1)
 ```
 

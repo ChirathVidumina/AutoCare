@@ -77,6 +77,12 @@ public class AppUser extends AuditableEntity {
         this.accountStatus = status;
     }
 
+    /** The staff form changes email and role together (M5). */
+    public void changeLogin(String email, String roleId) {
+        this.email = normaliseEmail(email);
+        this.roleId = roleId;
+    }
+
     public void changePasswordHash(String newHash) {
         this.passwordHash = newHash;
     }
