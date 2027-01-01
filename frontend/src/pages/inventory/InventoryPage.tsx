@@ -1,204 +1,305 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import {
+  ArrowDownWideNarrow,
+  Banknote,
+  CircleAlert,
   Eye,
   Package,
   Pencil,
   Plus,
-  Search,
+  Trash2,
+  TrendingDown,
+  TrendingUp,
   TriangleAlert,
-  Wallet,
 } from "lucide-react";
-import { mockInventoryItems } from "../../mocks/inventoryMockData";
-import { getStockStatus } from "../../types/inventory";
-import type { InventoryItem } from "../../types/inventory";
+import ArchiveItemDialog from "../../components/inventory/ArchiveItemDialog";
+import ItemFormModal, { type ModalMode } from "../../components/inventory/ItemFormModal";
+import ItemThumbnail from "../../components/inventory/ItemThumbnail";
 import StockStatusBadge from "../../components/inventory/StockStatusBadge";
-import ItemFormModal from "../../components/inventory/ItemFormModal";
-import type { ItemFormData, ModalMode } from "../../components/inventory/ItemFormModal";
+import Pagination from "../../components/ui/Pagination";
+import SearchInput from "../../components/ui/SearchInput";
+import StatCard from "../../components/ui/StatCard";
+import { ROUTES } from "../../constants/routes";
+import useInventory from "../../hooks/useInventory";
+import {
+  addInventoryItem,
+  archiveInventoryItem,
+  updateInventoryItem,
+} from "../../mocks/inventoryStore";
+import {
+  getStockStatus,
+  type InventoryItem,
+  type ItemFormData,
+  type StockStatus,
+} from "../../types/inventory";
+import { toISODateString } from "../../utils/date";
+import { formatLKR } from "../../utils/formatters";
+import {
+  matchesItem,
+  movementsInMonth,
+  sortItems,
+  type ItemSort,
+} from "../../utils/inventoryRules";
 
-// Generate next sequential item ID (e.g. IT-0022)
-function generateItemId(list: InventoryItem[]): string {
-  const maxNumber = list.reduce(
-    (max, item) => Math.max(max, Number(item.id.replace("IT-", "")) || 0),
-    0
-  );
-  return `IT-${String(maxNumber + 1).padStart(4, "0")}`;
-}
+const PAGE_SIZE = 7;
 
+const sortLabels: Record<ItemSort, string> = {
+  default: "Sort",
+  name: "Name A–Z",
+  "price-asc": "Price: low to high",
+  "price-desc": "Price: high to low",
+  "quantity-asc": "Stock: low to high",
+  "quantity-desc": "Stock: high to low",
+};
+
+const quantityStyles: Record<StockStatus, string> = {
+  "in-stock": "text-[#111827]",
+  "low-stock": "font-extrabold text-[#a16207]",
+  "out-of-stock": "font-extrabold text-[#e42d2d]",
+};
+
+/** Inventory overview (A07.01) with the add, view, edit and archive dialogs. */
 export default function InventoryPage() {
-  // State: items list, search keyword, and modal dialog state (null = closed)
-  const [items, setItems] = useState<InventoryItem[]>(mockInventoryItems);
+  const inventory = useInventory();
+  const items = inventory.items.filter((item) => !item.archived);
+
   const [searchText, setSearchText] = useState("");
+  const [sort, setSort] = useState<ItemSort>("default");
+  const [page, setPage] = useState(1);
   const [modal, setModal] = useState<{
     mode: ModalMode;
     item: InventoryItem | null;
   } | null>(null);
+  const [archiveTarget, setArchiveTarget] = useState<InventoryItem | null>(null);
 
   // Summary card values
-  const totalItems = items.length;
+  const totalUnits = items.reduce((sum, item) => sum + item.quantity, 0);
   const lowStockCount = items.filter(
     (item) => getStockStatus(item) !== "in-stock"
   ).length;
   const inventoryValue = items.reduce(
-    (sum, item) => sum + item.price * item.quantity,
+    (sum, item) => sum + item.price * Math.max(0, item.quantity),
     0
   );
 
-  // Filter items by name or part number
-  const keyword = searchText.trim().toLowerCase();
-  const filteredItems = items.filter(
-    (item) =>
-      item.name.toLowerCase().includes(keyword) ||
-      item.partNumber.toLowerCase().includes(keyword)
+  // Change in units since the start of this month
+  const activeIds = new Set(items.map((item) => item.id));
+  const monthChange = movementsInMonth(
+    inventory.movements,
+    toISODateString(new Date())
+  )
+    .filter((movement) => activeIds.has(movement.itemId))
+    .reduce((sum, movement) => sum + movement.quantity, 0);
+  const unitsAtMonthStart = totalUnits - monthChange;
+  const trend =
+    unitsAtMonthStart > 0 ? Math.round((monthChange / unitsAtMonthStart) * 100) : 0;
+  const TrendIcon = trend < 0 ? TrendingDown : TrendingUp;
+
+  const visibleItems = sortItems(
+    items.filter((item) => matchesItem(item, searchText)),
+    sort
+  );
+  const totalPages = Math.max(1, Math.ceil(visibleItems.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageItems = visibleItems.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE
   );
 
   // Save handler: updates existing item or adds a new item
   function handleSave(data: ItemFormData) {
     if (modal?.mode === "edit" && modal.item) {
-      const id = modal.item.id;
-      setItems((prev) =>
-        prev.map((item) => (item.id === id ? { ...data, id } : item))
-      );
+      updateInventoryItem(modal.item.id, data);
     } else {
-      setItems((prev) => [...prev, { ...data, id: generateItemId(prev) }]);
+      addInventoryItem(data);
     }
     setModal(null);
   }
 
-  // Delete handler: confirms and removes item from inventory
-  function handleDelete(id: string) {
-    if (window.confirm("Are you sure you want to delete this item?")) {
-      setItems((prev) => prev.filter((item) => item.id !== id));
-      setModal(null);
-    }
+  function handleArchive() {
+    if (archiveTarget) archiveInventoryItem(archiveTarget.id);
+    setArchiveTarget(null);
   }
 
   return (
-    <div className="p-8">
+    <div className="min-h-full bg-[#f5f7fb] p-6 sm:p-8">
       {/* Header */}
-      <div className="flex items-start justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">
-            Inventory Overview
-          </h1>
-          <p className="text-sm text-slate-500">
-            Manage items and view items history
+          <h1 className="text-xl font-semibold text-[#111827]">Inventory Overview</h1>
+          <p className="mt-0.5 text-sm text-[#566174]">
+            Manage items and view stock history
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setModal({ mode: "add", item: null })}
-          className="flex items-center gap-2 rounded-lg bg-blue-900 px-5 py-3 text-sm font-medium text-white hover:bg-blue-800"
-        >
-          <Plus size={18} />
-          Add Items
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            to={ROUTES.STOCK_MOVEMENTS}
+            className="rounded-lg border border-[#d1d5db] bg-white px-5 py-3 text-sm font-semibold text-[#1e3a8a] hover:bg-slate-50"
+          >
+            Stock movements
+          </Link>
+          <button
+            type="button"
+            onClick={() => setModal({ mode: "add", item: null })}
+            className="inline-flex items-center gap-2 rounded-lg bg-[#1e3a8a] px-5 py-3 text-sm font-semibold text-white hover:bg-[#172e6e]"
+          >
+            <Plus size={18} aria-hidden="true" />
+            Add Item
+          </button>
+        </div>
       </div>
 
       {/* Summary cards */}
       <div className="mt-6 grid gap-6 md:grid-cols-3">
-        <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5">
-          <div>
-            <p className="text-sm text-slate-500">Total Stock Items</p>
-            <p className="text-2xl font-semibold text-slate-900">
-              {totalItems}
-            </p>
-          </div>
-          <Package className="text-yellow-500" />
-        </div>
+        <StatCard
+          label="Total Stock Items"
+          value={totalUnits.toLocaleString()}
+          icon={<Package size={20} />}
+          footer={
+            trend !== 0 && (
+              <p
+                className={`flex items-center gap-2 text-sm font-semibold ${
+                  trend < 0 ? "text-red-600" : "text-[#15803d]"
+                }`}
+              >
+                <TrendIcon size={18} aria-hidden="true" />
+                {trend > 0 ? "+" : "−"}
+                {Math.abs(trend)}%
+                <span className="font-normal text-[#566174]">this month</span>
+              </p>
+            )
+          }
+        />
 
-        <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5">
-          <div>
-            <p className="text-sm text-slate-500">Low Stock</p>
-            <p className="text-2xl font-semibold text-slate-900">
-              {lowStockCount}
-            </p>
-            <span className="text-xs text-red-500">! Action Needed</span>
-          </div>
-          <TriangleAlert className="text-red-500" />
-        </div>
+        <Link
+          to={ROUTES.LOW_STOCK_ALERTS}
+          className="rounded-xl transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1e3a8a]"
+        >
+          <StatCard
+            label="Low Stock"
+            value={lowStockCount}
+            icon={<TriangleAlert size={20} className="text-[#e42d2d]" />}
+            className="h-full"
+            footer={
+              lowStockCount > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-yellow-100 px-2.5 py-1 text-xs font-semibold text-red-700">
+                  <CircleAlert size={12} aria-hidden="true" />
+                  Action Needed
+                </span>
+              )
+            }
+          />
+        </Link>
 
-        <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-5">
-          <div>
-            <p className="text-sm text-slate-500">Inventory Value</p>
-            <p className="text-2xl font-semibold text-slate-900">
-              LKR. {inventoryValue.toLocaleString()}
-            </p>
-          </div>
-          <Wallet className="text-green-600" />
-        </div>
+        <StatCard
+          label="Inventory Value"
+          value={formatLKR(inventoryValue)}
+          icon={<Banknote size={20} className="text-[#15803d]" />}
+          footer={<p className="text-xs font-medium text-[#6b7280]">Updated just now</p>}
+        />
       </div>
 
-      {/* Search box */}
-      <div className="relative mt-8">
-        <Search
-          size={18}
-          className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
-        />
-        <input
-          type="text"
+      {/* Search and sort */}
+      <div className="mt-8 flex flex-wrap items-center gap-4">
+        <SearchInput
           value={searchText}
-          onChange={(e) => setSearchText(e.target.value)}
+          onChange={(value) => {
+            setSearchText(value);
+            setPage(1);
+          }}
           placeholder="Search items by name, part number"
-          className="w-full rounded-lg border border-slate-200 bg-white py-3 pl-11 pr-4 text-sm outline-none focus:border-blue-700"
+          className="min-w-56"
         />
+        {/* The native select covers the button so it works with keyboard and touch */}
+        <div className="relative inline-flex items-center gap-3 rounded-lg bg-[#d5daea] px-5 py-2 text-sm font-medium text-[#111827] focus-within:ring-2 focus-within:ring-[#1e3a8a] hover:bg-[#c9d0e4]">
+          <ArrowDownWideNarrow size={20} aria-hidden="true" />
+          <span aria-hidden="true">{sortLabels[sort]}</span>
+          <select
+            aria-label="Sort items"
+            value={sort}
+            onChange={(e) => {
+              setSort(e.target.value as ItemSort);
+              setPage(1);
+            }}
+            className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+          >
+            {(Object.keys(sortLabels) as ItemSort[]).map((key) => (
+              <option key={key} value={key}>
+                {key === "default" ? "Default order" : sortLabels[key]}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
       {/* Items table */}
-      <div className="mt-6 overflow-x-auto rounded-lg border border-slate-200 bg-white">
-        <table className="w-full text-left text-sm">
-          <thead className="text-slate-500">
+      <div className="mt-6 overflow-x-auto rounded-xl border border-slate-300 bg-white">
+        <table className="w-full min-w-[900px] text-left text-sm text-[#111827]">
+          <thead className="text-[#6b7280]">
             <tr>
-              <th className="px-4 py-3 font-medium">Item ID</th>
-              <th className="px-4 py-3 font-medium">Name</th>
-              <th className="px-4 py-3 font-medium">Part Number</th>
-              <th className="px-4 py-3 font-medium">Price (1pcs)</th>
-              <th className="px-4 py-3 font-medium">Quantity On Hand</th>
-              <th className="px-4 py-3 font-medium">Status</th>
-              <th className="px-4 py-3 font-medium">Actions</th>
+              <th scope="col" className="px-4 py-4 font-semibold">Item ID</th>
+              <th scope="col" className="px-4 py-4 font-semibold">Photo</th>
+              <th scope="col" className="px-4 py-4 font-semibold">Name</th>
+              <th scope="col" className="px-4 py-4 font-semibold">Part number</th>
+              <th scope="col" className="px-4 py-4 font-semibold">Unit price</th>
+              <th scope="col" className="px-4 py-4 font-semibold">Quantity on hand</th>
+              <th scope="col" className="px-4 py-4 font-semibold">Status</th>
+              <th scope="col" className="px-4 py-4 font-semibold">Actions</th>
             </tr>
           </thead>
           <tbody>
-            {filteredItems.map((item) => {
+            {pageItems.map((item) => {
               const status = getStockStatus(item);
               return (
                 <tr key={item.id} className="border-t border-slate-200">
-                  <td className="px-4 py-4">{item.id}</td>
-                  <td className="px-4 py-4">{item.name}</td>
-                  <td className="px-4 py-4">{item.partNumber}</td>
-                  <td className="px-4 py-4">Rs.{item.price.toFixed(2)}</td>
-                  <td className="px-4 py-4 font-medium">{item.quantity}</td>
-                  <td className="px-4 py-4">
+                  <td className="whitespace-nowrap px-4 py-3">{item.id}</td>
+                  <td className="px-4 py-3">
+                    <ItemThumbnail imageUrl={item.imageUrl} />
+                  </td>
+                  <td className="px-4 py-3">{item.name}</td>
+                  <td className="whitespace-nowrap px-4 py-3">{item.partNumber}</td>
+                  <td className="whitespace-nowrap px-4 py-3">{formatLKR(item.price)}</td>
+                  <td className={`px-4 py-3 ${quantityStyles[status]}`}>
+                    {item.quantity}
+                  </td>
+                  <td className="px-4 py-3">
                     <StockStatusBadge status={status} />
                   </td>
-                  <td className="px-4 py-4">
-                    <div className="flex items-center gap-3">
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-1">
                       <button
                         type="button"
                         aria-label={`View ${item.name}`}
                         onClick={() => setModal({ mode: "view", item })}
-                        className="text-slate-400 hover:text-slate-700"
+                        className="rounded p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
                       >
-                        <Eye size={18} />
+                        <Eye size={18} aria-hidden="true" />
                       </button>
                       <button
                         type="button"
                         aria-label={`Edit ${item.name}`}
                         onClick={() => setModal({ mode: "edit", item })}
-                        className="text-blue-700 hover:text-blue-900"
+                        className="rounded p-1.5 text-[#1e3a8a] hover:bg-blue-50"
                       >
-                        <Pencil size={18} />
+                        <Pencil size={18} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Archive ${item.name}`}
+                        onClick={() => setArchiveTarget(item)}
+                        className="rounded p-1.5 text-[#e42d2d] hover:bg-red-50"
+                      >
+                        <Trash2 size={18} aria-hidden="true" />
                       </button>
                     </div>
                   </td>
                 </tr>
               );
             })}
-            {filteredItems.length === 0 && (
+            {pageItems.length === 0 && (
               <tr>
-                <td
-                  colSpan={7}
-                  className="px-4 py-8 text-center text-slate-500"
-                >
+                <td colSpan={8} className="px-4 py-8 text-center text-[#6b7280]">
                   No items found.
                 </td>
               </tr>
@@ -207,15 +308,36 @@ export default function InventoryPage() {
         </table>
       </div>
 
+      <Pagination
+        page={currentPage}
+        pageSize={PAGE_SIZE}
+        total={visibleItems.length}
+        onPageChange={setPage}
+      />
+
       {/* Modal: only rendered when modal state is active */}
       {modal && (
         <ItemFormModal
           key={modal.item?.id ?? "new"}
           mode={modal.mode}
           item={modal.item}
+          usedPartNumbers={items
+            .filter((item) => item.id !== modal.item?.id)
+            .map((item) => item.partNumber)}
           onClose={() => setModal(null)}
           onSave={handleSave}
-          onDelete={handleDelete}
+          onArchive={(item) => {
+            setModal(null);
+            setArchiveTarget(item);
+          }}
+        />
+      )}
+
+      {archiveTarget && (
+        <ArchiveItemDialog
+          itemName={archiveTarget.name}
+          onCancel={() => setArchiveTarget(null)}
+          onConfirm={handleArchive}
         />
       )}
     </div>

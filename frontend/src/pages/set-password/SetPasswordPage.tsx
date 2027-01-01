@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { CheckCircle2, Eye, EyeOff, Link2Off } from "lucide-react";
+import { ROUTES } from "../../constants/routes";
+import { staffInviteService } from "../../services/inventory/staffInviteService";
 import { customerInviteService } from "../../services/operations/customerInviteService";
 import type { AcceptInviteResult, InvitePreview } from "../../types/operations";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
@@ -28,11 +30,14 @@ function passwordProblem(password: string): string | null {
 /**
  * Public page the invite email links to: /set-password?token=... (M2-15).
  * The customer chooses a password; the backend turns the walk-in into a registered customer.
+ * Staff links have "for=staff" and end at the admin sign-in page.
  */
 export default function SetPasswordPage() {
   useDocumentTitle("Set your password");
   const [params] = useSearchParams();
   const token = params.get("token")?.trim() ?? "";
+  const forStaff = params.get("for") === "staff";
+  const inviteService = forStaff ? staffInviteService : customerInviteService;
 
   const [page, setPage] = useState<PageState>(() =>
     token
@@ -49,7 +54,7 @@ export default function SetPasswordPage() {
   useEffect(() => {
     if (!token) return;
     let cancelled = false;
-    customerInviteService
+    inviteService
       .check(token)
       .then((preview) => {
         if (!cancelled) setPage({ kind: "ready", preview });
@@ -60,7 +65,7 @@ export default function SetPasswordPage() {
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [token, inviteService]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,7 +79,7 @@ export default function SetPasswordPage() {
     setSaving(true);
     setErrors({});
     try {
-      const result = await customerInviteService.accept(token, password);
+      const result = await inviteService.accept(token, password);
       setPage({ kind: "done", result });
     } catch (err) {
       const code = apiErrorStatus(err);
@@ -115,9 +120,18 @@ export default function SetPasswordPage() {
             <CheckCircle2 size={28} aria-hidden="true" className="mb-3 text-emerald-600" />
             <h1 className="text-xl font-semibold text-[#111827]">You're all set</h1>
             <p className="mt-2 text-sm text-[#566174]">{page.result.message}</p>
-            <p className="mt-4 text-sm text-[#566174]">
-              You can close this page and sign in to the Auto Care app.
-            </p>
+            {forStaff ? (
+              <Link
+                to={ROUTES.LOGIN}
+                className="mt-5 inline-block rounded-lg bg-[#1e3a8a] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#172e6e]"
+              >
+                Go to sign in
+              </Link>
+            ) : (
+              <p className="mt-4 text-sm text-[#566174]">
+                You can close this page and sign in to the Auto Care app.
+              </p>
+            )}
           </div>
         )}
 

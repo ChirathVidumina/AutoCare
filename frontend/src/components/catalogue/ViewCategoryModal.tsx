@@ -1,78 +1,57 @@
+import { Pencil } from "lucide-react";
+import type { Category } from "../../types/catalogue";
+import AuditLine from "../ui/AuditLine";
+import Modal from "../ui/Modal";
+import CatalogueStatusBadge from "./CatalogueStatusBadge";
+import DetailField from "./DetailField";
+import { cancelButton, primaryButton } from "./formStyles";
 
-import { X } from "lucide-react";
-import type { Category } from "./EditCategoryModal";
-
-type Props = {
+export interface ViewCategoryModalProps {
   category: Category;
+  itemCount: number;
   onClose: () => void;
-};
+  onEdit: () => void;
+}
 
+/** Read-only category details (A06.04). */
 export default function ViewCategoryModal({
   category,
+  itemCount,
   onClose,
-}: Props) {
+  onEdit,
+}: ViewCategoryModalProps) {
+  const typeLabel = category.type === "Service" ? "Services" : "Packages";
+
   return (
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="View Category"
-        className="w-full max-w-[370px] rounded-xl bg-[#f8f9fc] p-4 shadow-xl"
-      >
-        <div className="flex items-center justify-between border-b border-gray-300 pb-3">
-          <h2 className="text-base font-semibold text-[#253f8d]">
-            View Category
-          </h2>
-
-          <button onClick={onClose} aria-label="Close">
-            <X size={19} className="text-[#253f8d]" />
-          </button>
-        </div>
-
-        <div className="space-y-4 px-3 py-6 text-xs">
-          {[
-            ["Category Name", category.name],
-            [
-              "Category Type",
-              category.type === "Service" ? "Services" : "Packages",
-            ],
-            ["Created Date", category.createdAt],
-            ["Description", category.description],
-          ].map(([label, value]) => (
-            <div
-              key={label}
-              className="grid grid-cols-[110px_1fr] gap-3"
-            >
-              <span className="font-semibold">{label} :</span>
-              <span>{value || "—"}</span>
-            </div>
-          ))}
-
-          <div className="grid grid-cols-[110px_1fr] gap-3">
-            <span className="font-semibold">Status :</span>
-            <span>
-              <span
-                className={`rounded-full px-3 py-1 text-xs text-white ${
-                  category.status === "Active"
-                    ? "bg-green-500"
-                    : "bg-red-500"
-                }`}
-              >
-                {category.status}
-              </span>
-            </span>
-          </div>
-        </div>
-
-        <div className="flex justify-end border-t border-gray-300 pt-3">
-          <button
-            onClick={onClose}
-            className="rounded border border-blue-300 bg-white px-5 py-1.5 text-xs text-[#253f8d]"
-          >
+    <Modal
+      title={category.name}
+      subtitle={category.id}
+      badge={<CatalogueStatusBadge status={category.status} />}
+      size="md"
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" onClick={onClose} className={cancelButton}>
             Close
           </button>
+          <button type="button" onClick={onEdit} className={primaryButton}>
+            <Pencil size={18} aria-hidden="true" />
+            Edit Category
+          </button>
+        </>
+      }
+    >
+      <dl className="grid gap-5 sm:grid-cols-2">
+        <DetailField label="Category Type">{typeLabel}</DetailField>
+        <DetailField label={`${typeLabel} in this category`}>{itemCount}</DetailField>
+        <div className="sm:col-span-2">
+          <dt className="text-xs font-medium text-[#6b7280]">Description</dt>
+          <dd className="mt-1 text-sm text-[#111827]">
+            {category.description || "No description added."}
+          </dd>
         </div>
-      </div>
-    </div>
+      </dl>
+      <AuditLine audit={category.audit} className="mt-6 border-t border-slate-200 pt-4" />
+    </Modal>
   );
 }

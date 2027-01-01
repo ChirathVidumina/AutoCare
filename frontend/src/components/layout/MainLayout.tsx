@@ -23,6 +23,7 @@ import type { LucideIcon } from "lucide-react";
 import BrandLogo from "./BrandLogo";
 import PageLoader from "../ui/PageLoader";
 import useDocumentTitle from "../../hooks/useDocumentTitle";
+import useNotifications from "../../hooks/useNotifications";
 
 type SidebarItem = {
   label: string;
@@ -49,7 +50,15 @@ const bottomItems: SidebarItem[] = [
   { label: "Settings", path: "/settings", icon: Settings },
 ];
 
-function SidebarLink({ item, onNavigate }: { item: SidebarItem; onNavigate: () => void }) {
+function SidebarLink({
+  item,
+  unreadCount = 0,
+  onNavigate,
+}: {
+  item: SidebarItem;
+  unreadCount?: number;
+  onNavigate: () => void;
+}) {
   const Icon = item.icon;
 
   return (
@@ -64,6 +73,12 @@ function SidebarLink({ item, onNavigate }: { item: SidebarItem; onNavigate: () =
     >
       <Icon size={19} aria-hidden="true" className="shrink-0 text-[#70a7ff]" />
       <span>{item.label}</span>
+      {unreadCount > 0 && (
+        <span className="ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-[#facc15] px-1.5 text-xs font-bold text-[#111827]">
+          {unreadCount}
+          <span className="sr-only"> unread</span>
+        </span>
+      )}
     </NavLink>
   );
 }
@@ -79,6 +94,8 @@ export default function MainLayout() {
   const { pathname } = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const closeSidebar = () => setSidebarOpen(false);
+
+  const { unreadCount } = useNotifications();
 
   const pageTitle = getPageTitle(pathname);
   useDocumentTitle(pageTitle);
@@ -138,7 +155,12 @@ export default function MainLayout() {
 
         <nav aria-label="Account navigation" className="mt-4 space-y-1 border-t border-white/20 pt-4">
           {bottomItems.map((item) => (
-            <SidebarLink key={item.path} item={item} onNavigate={closeSidebar} />
+            <SidebarLink
+              key={item.path}
+              item={item}
+              unreadCount={item.path === "/notifications" ? unreadCount : 0}
+              onNavigate={closeSidebar}
+            />
           ))}
         </nav>
       </aside>
@@ -169,10 +191,16 @@ export default function MainLayout() {
 
             <Link
               to="/notifications"
-              aria-label="View notifications"
-              className="flex h-10 w-10 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-[#253f8d]"
+              aria-label={unreadCount > 0 ? `View notifications, ${unreadCount} unread` : "View notifications"}
+              className="relative flex h-10 w-10 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-[#253f8d]"
             >
               <Bell size={21} aria-hidden="true" />
+              {unreadCount > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full border-2 border-white bg-red-600"
+                />
+              )}
             </Link>
 
             <Link

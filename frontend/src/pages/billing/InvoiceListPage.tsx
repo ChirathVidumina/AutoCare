@@ -1,27 +1,35 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Eye } from "lucide-react";
-import { invoices, calcTotals } from "../../mocks/billingMockData";
+import { Eye, Trash2 } from "lucide-react";
+import { archiveInvoice, invoices, calcTotals } from "../../mocks/billingMockData";
 import StatusBadge from "../../components/booking-billing/StatusBadge";
+import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import SearchInput from "../../components/ui/SearchInput";
-import type { InvoiceStatus } from "../../types/billing";
+import type { Invoice, InvoiceStatus } from "../../types/billing";
 import { formatDate, formatLKR } from "../../utils/formatters";
-import { getDaysOverdue, getInvoiceStatus } from "../../utils/invoiceRules";
+import { canArchiveInvoice, getDaysOverdue, getInvoiceStatus } from "../../utils/invoiceRules";
 
 type InvoiceTab = "All" | InvoiceStatus;
 
 const TABS: InvoiceTab[] = ["All", "Pending", "Overdue", "Paid", "Draft"];
+
+const invoiceTotal = (inv: Invoice) =>
+  formatLKR(calcTotals(inv.items, inv.taxRate, inv.discount, inv.serviceCharge).total);
 
 export default function InvoiceListPage() {
   const [filters, setFilters] = useState<{ query: string; tab: InvoiceTab }>({
     query: "",
     tab: "All",
   });
+  const [archiveTarget, setArchiveTarget] = useState<Invoice | null>(null);
+
+  const visibleInvoices = invoices.filter((inv) => !inv.archived);
+  const canArchiveTarget = archiveTarget !== null && canArchiveInvoice(archiveTarget);
 
   const countFor = (tab: InvoiceTab) =>
-    tab === "All" ? invoices.length : invoices.filter((inv) => getInvoiceStatus(inv) === tab).length;
+    tab === "All" ? visibleInvoices.length : visibleInvoices.filter((inv) => getInvoiceStatus(inv) === tab).length;
 
-  const filtered = invoices.filter((inv) => {
+  const filtered = visibleInvoices.filter((inv) => {
     const text = [inv.id, inv.customer, inv.plate, inv.vehicle, inv.jobCardId, inv.customerPackageId]
       .filter(Boolean)
       .join(" ")
@@ -31,6 +39,12 @@ export default function InvoiceListPage() {
       (filters.tab === "All" || getInvoiceStatus(inv) === filters.tab)
     );
   });
+
+  // Closing the dialog re-renders the page, which refreshes the list and tab counts
+  function handleArchive() {
+    if (archiveTarget) archiveInvoice(archiveTarget.id);
+    setArchiveTarget(null);
+  }
 
   return (
     <div className="p-6">
@@ -78,12 +92,13 @@ export default function InvoiceListPage() {
               <th className="px-4 py-3">Due date</th>
               <th className="px-4 py-3">Amount</th>
               <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Action</th>
+              <th className="px-4 py-3">Actions</th>
             </tr>
           </thead>
           <tbody>
             {filtered.map((inv) => {
               const daysOverdue = getDaysOverdue(inv);
+              const canArchive = canArchiveInvoice(inv);
               return (
                 <tr key={inv.id} className="border-t border-gray-100">
                   <td className="whitespace-nowrap px-4 py-3 font-medium">{inv.id}</td>
@@ -103,13 +118,25 @@ export default function InvoiceListPage() {
                     )}
                   </td>
                   <td className="whitespace-nowrap px-4 py-3">
-                    {formatLKR(calcTotals(inv.items, inv.taxRate, inv.discount, inv.serviceCharge).total)}
+                    {invoiceTotal(inv)}
                   </td>
                   <td className="px-4 py-3"><StatusBadge status={getInvoiceStatus(inv)} /></td>
                   <td className="px-4 py-3">
-                    <Link to={`/billing/${inv.id}`} className="flex items-center gap-1 text-blue-700 hover:underline">
-                      <Eye className="h-4 w-4" /> View
-                    </Link>
+                    <div className="flex items-center gap-3">
+                      <Link to={`/billing/${inv.id}`} className="flex items-center gap-1 text-blue-700 hover:underline">
+                        <Eye className="h-4 w-4" /> View
+                      </Link>
+                      <button
+                        type="button"
+                        aria-label={`Archive ${inv.id}`}
+                        disabled={!canArchive}
+                        title={canArchive ? undefined : "Only paid invoices can be archived."}
+                        onClick={() => setArchiveTarget(inv)}
+                        className="rounded p-1.5 text-[#e42d2d] enabled:hover:bg-red-50 disabled:cursor-not-allowed disabled:text-red-300"
+                      >
+                        <Trash2 size={18} aria-hidden="true" />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               );
@@ -122,6 +149,24 @@ export default function InvoiceListPage() {
           </tbody>
         </table>
       </div>
+
+      {archiveTarget && (
+        <ConfirmDialog
+          title="Archive invoice?"
+          message={
+            <p>
+              {archiveTarget.id} ({archiveTarget.customer}, {invoiceTotal(archiveTarget)}) will be
+              hidden from lists. An admin can restore it later.
+            </p>
+          }
+          rule="Only paid invoices can be archived."
+          ruleTone={canArchiveTarget ? "muted" : "danger"}
+          confirmLabel="Archive"
+          confirmDisabled={!canArchiveTarget}
+          onCancel={() => setArchiveTarget(null)}
+          onConfirm={handleArchive}
+        />
+      )}
     </div>
   );
 }

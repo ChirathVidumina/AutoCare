@@ -27,9 +27,18 @@ export const ROUTES = {
   INVOICE_DETAILS: (id: string) => `/billing/${id}`,
 
   INVENTORY: "/inventory",
+  STOCK_MOVEMENTS: "/inventory/movements",
+  RECORD_MOVEMENT: "/inventory/movements/new",
+  LOW_STOCK_ALERTS: "/inventory/low-stock",
   STAFF: "/staff",
+  NEW_STAFF: "/staff/new",
+  STAFF_ROLES: "/staff/roles",
+  STAFF_PROFILE: (id: string) => `/staff/${id}`,
 
   MECHANICS: "/mechanics",
+  NEW_MECHANIC: "/mechanics/new",
+  MECHANIC_PROFILE: (id: string) => `/mechanics/${id}`,
+  EDIT_MECHANIC: (id: string) => `/mechanics/${id}/edit`,
   REPORTS: "/reports",
   NOTIFICATIONS: "/notifications",
   SETTINGS: "/settings",
