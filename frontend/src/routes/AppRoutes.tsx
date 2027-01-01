@@ -16,6 +16,7 @@ const ForgotPasswordPage = lazy(() => import("../pages/forgot-password/ForgotPas
 const SetPasswordPage = lazy(() => import("../pages/set-password/SetPasswordPage")); // M2-15 invite link
 const ProfilePage = lazy(() => import("../pages/profile/ProfilePage"));
 const VideoAssistancePage = lazy(() => import("../pages/video-assistance/VideoAssistancePage"));
+const LiveAssistSessionPage = lazy(() => import("../pages/video-assistance/LiveAssistSessionPage"));
 const NotificationsPage = lazy(() => import("../pages/notifications/NotificationsPage"));
 
 // Domain 2: Operations, Dashboard, Job Cards and Customers
@@ -73,6 +74,7 @@ export default function AppRoutes() {
             {/* DOMAIN 1 - PROFILE, VIDEO ASSIST & NOTIFICATIONS */}
             <Route path="profile" element={<ProfilePage />} />
             <Route path="video-assistance" element={<VideoAssistancePage />} />
+            <Route path="video-assistance/:sessionId" element={<LiveAssistSessionPage />} />
             <Route path="notifications" element={<NotificationsPage />} />
 
             {/* DOMAIN 2 - OPERATIONS */}
